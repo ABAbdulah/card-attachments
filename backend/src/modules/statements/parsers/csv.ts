@@ -60,7 +60,7 @@ export function parseCsv(text: string, fallbackCurrency: string): ParsedStatemen
   return { bank: 'CSV import', currency, periodStart: dates[0]!, periodEnd: dates[dates.length - 1]!, transactions };
 }
 
-function kindOf(description: string, amount: number): TransactionKind {
+export function kindOf(description: string, amount: number): TransactionKind {
   if (/top-?up|recharge|easyload/i.test(description)) return 'top_up';
   if (/^(to|from)\s|transfer|\bibft\b|\braast\b|\bfunds? trf\b|a\/c\b/i.test(description)) {
     return amount < 0 ? 'transfer_out' : 'transfer_in';
@@ -146,6 +146,11 @@ export function parseDate(raw: string): string | undefined {
   if (m) {
     const month = MONTHS.indexOf(m[2]!.toLowerCase()) + 1;
     if (month) return iso(fullYear(+m[3]!), month, +m[1]!);
+  }
+  m = /^([A-Za-z]{3})[a-z]*\s+(\d{1,2}),?\s+(\d{4})/.exec(value);
+  if (m) {
+    const month = MONTHS.indexOf(m[1]!.toLowerCase()) + 1;
+    if (month) return iso(+m[3]!, month, +m[2]!);
   }
   return undefined;
 }

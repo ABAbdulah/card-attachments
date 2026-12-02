@@ -305,7 +305,6 @@ function GoalSheet({
         value={value}
         onChangeText={t => setValue(t.replace(/[^\d.]/g, ''))}
         keyboardType="decimal-pad"
-        autoFocus
       />
       <Button
         label="Save goal"

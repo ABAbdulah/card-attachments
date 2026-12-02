@@ -20,7 +20,7 @@ export function AppText({
   const { colors, typography, tabularNumbers } = useTheme();
   return (
     <Text
-      maxFontSizeMultiplier={1.6}
+      maxFontSizeMultiplier={2}
       {...rest}
       style={[
         typography[variant],

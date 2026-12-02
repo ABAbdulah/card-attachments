@@ -75,10 +75,8 @@
 	<true/>
 	<key>UIAppFonts</key>
 	<array>
-		<string>IBMPlexSans-Bold.ttf</string>
-		<string>IBMPlexSans-Medium.ttf</string>
-		<string>IBMPlexSans-Regular.ttf</string>
-		<string>IBMPlexSans-SemiBold.ttf</string>
+		<string>Fraunces.ttf</string>
+		<string>NunitoSans.ttf</string>
 	</array>
 </dict>
 </plist>

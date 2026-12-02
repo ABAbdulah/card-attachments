@@ -102,6 +102,7 @@ export function CodeScreen({ route }: AuthScreenProps<'Code'>) {
                 <AppText
                   style={{
                     fontFamily: fonts.semibold,
+                    fontWeight: '600',
                     fontSize: 24,
                     lineHeight: 30,
                   }}

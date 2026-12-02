@@ -1,15 +1,18 @@
 import { HttpError } from '../../middleware/error.js';
+import { logger } from '../../lib/logger.js';
 import { extractPdfText } from './extractText.js';
 import { pagesToLines } from './layout.js';
 import { aiParserEnabled, parseWithAi } from './parsers/ai.js';
 import { looksLikeCsv, parseCsv } from './parsers/csv.js';
 import { isSadapayStatement, parseSadapay } from './parsers/sadapay.js';
+import { GenericParseError, parseGeneric } from './parsers/generic.js';
+import type { PageText } from './types.js';
 import type { ParsedStatement } from './types.js';
 
 type Input = { buffer: Buffer; filename: string; mimetype: string; password?: string; fallbackCurrency: string };
 
 const UNSUPPORTED =
-  'We cannot read this statement yet. Download it from your bank as a CSV file, or send us a sample so we can add your bank.';
+  'We could read the file, but not the table in it. Export it from your bank as CSV, or send us a sample so we can add your bank.';
 
 /** Picks a reader for the uploaded file. The file only ever lives in memory. */
 export async function parseStatementFile(input: Input): Promise<ParsedStatement> {
@@ -22,7 +25,7 @@ export async function parseStatementFile(input: Input): Promise<ParsedStatement>
   return statement;
 }
 
-async function parsePdf({ buffer, password }: Input): Promise<ParsedStatement> {
+async function parsePdf({ buffer, password, fallbackCurrency }: Input): Promise<ParsedStatement> {
   let pages;
   try {
     pages = await extractPdfText(new Uint8Array(buffer), password || undefined);
@@ -36,18 +39,33 @@ async function parsePdf({ buffer, password }: Input): Promise<ParsedStatement> {
     throw new HttpError(422, 'This PDF could not be opened.', 'UNREADABLE');
   }
 
+  return parsePdfPages(pages, fallbackCurrency);
+}
+
+/** Selects the PDF reader; exported so the reader order can be tested with synthetic pages. */
+export async function parsePdfPages(pages: PageText[], fallbackCurrency: string): Promise<ParsedStatement> {
   if (isSadapayStatement(pages)) {
     try {
-      return parseSadapay(pages);
-    } catch (err) {
-      // A layout change at the bank: fall back to the AI reader rather than failing.
-      if (!aiParserEnabled()) throw new HttpError(422, `${UNSUPPORTED} (${(err as Error).message})`, 'UNSUPPORTED_FORMAT');
+      const statement = parseSadapay(pages);
+      logger.info({ reader: 'sadapay', rows: statement.transactions.length, reason: 'matched' }, 'PDF statement parsed');
+      return statement;
+    } catch {
+      logger.info({ reader: 'sadapay', rows: 0, reason: 'layout rejected' }, 'PDF statement parse rejected');
     }
   }
 
   const lines = pagesToLines(pages);
   if (lines.length === 0) {
     throw new HttpError(422, 'This PDF has no text, so it is probably a scan. Download the original from your bank app.', 'SCANNED_PDF');
+  }
+  try {
+    const statement = parseGeneric(pages, fallbackCurrency);
+    logger.info({ reader: 'generic', rows: statement.transactions.length, reason: 'accepted' }, 'PDF statement parsed');
+    return statement;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'unknown rejection';
+    const rows = err instanceof GenericParseError ? err.rows : 0;
+    logger.info({ reader: 'generic', rows, reason }, 'PDF statement parse rejected');
   }
   if (!aiParserEnabled()) throw new HttpError(422, UNSUPPORTED, 'UNSUPPORTED_FORMAT');
   return parseWithAi(lines);

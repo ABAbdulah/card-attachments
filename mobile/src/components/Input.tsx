@@ -30,7 +30,7 @@ export function Input({
   const borderColor = error
     ? colors.danger
     : focused
-    ? colors.primary
+    ? colors.secondary
     : colors.border;
 
   return (
@@ -58,7 +58,7 @@ export function Input({
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.primary}
           accessibilityLabel={label}
-          maxFontSizeMultiplier={1.6}
+          maxFontSizeMultiplier={2}
           {...rest}
           onFocus={e => {
             setFocused(true);

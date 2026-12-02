@@ -61,7 +61,7 @@ export function Button({
       style={[
         styles.base,
         {
-          minHeight: compact ? 40 : touchTarget + 4,
+          minHeight: touchTarget,
           paddingHorizontal: compact ? spacing.md : spacing.xl,
           borderRadius: radius.full,
           backgroundColor: palette.bg,

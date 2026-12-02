@@ -13,6 +13,7 @@ import { errorMessage } from '../api/client';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
+import { Mascot } from './Mascot';
 
 type EmptyProps = {
   icon: LucideIcon;
@@ -21,24 +22,13 @@ type EmptyProps = {
   action?: ReactNode;
 };
 
-export function EmptyState({ icon: Icon, title, body, action }: EmptyProps) {
-  const { colors, spacing, radius } = useTheme();
+export function EmptyState({ title, body, action }: EmptyProps) {
+  const { spacing } = useTheme();
   return (
     <View
       style={[styles.center, { gap: spacing.md, paddingVertical: spacing.xxl }]}
     >
-      <View
-        style={{
-          width: 64,
-          height: 64,
-          borderRadius: radius.lg,
-          backgroundColor: colors.surfaceRaised,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon color={colors.primary} size={28} />
-      </View>
+      <Mascot size={72} expression="sleepy" />
       <AppText variant="heading" align="center">
         {title}
       </AppText>

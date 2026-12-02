@@ -54,9 +54,11 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
   const [password, setPassword] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unsupportedFormat, setUnsupportedFormat] = useState(false);
 
   const send = (picked: PickedFile, pdfPassword?: string) => {
     setError(null);
+    setUnsupportedFormat(false);
     upload.mutate(
       { file: picked, password: pdfPassword, cardId },
       {
@@ -89,6 +91,7 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
           }
           haptics.warning();
           setError(errorMessage(err));
+          setUnsupportedFormat(err instanceof ApiError && err.code === 'UNSUPPORTED_FORMAT');
         },
       },
     );
@@ -105,6 +108,7 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
         setError(
           'That file is larger than 10 MB. Download a shorter period from your bank.',
         );
+        setUnsupportedFormat(false);
         return;
       }
       const next = {
@@ -186,6 +190,11 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
               <AppText variant="body" color="textMuted">
                 {error}
               </AppText>
+              {unsupportedFormat ? (
+                <AppText variant="body" color="textMuted">
+                  In your bank app, open Statements.{ '\n' }Choose a period and download as CSV.
+                </AppText>
+              ) : null}
             </Surface>
           ) : null}
 
@@ -194,6 +203,14 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
             icon={Upload}
             onPress={choose}
           />
+          {unsupportedFormat ? (
+            <Button
+              label="Export as CSV instead"
+              variant="secondary"
+              onPress={choose}
+              accessibilityHint="In your bank app, open Statements, choose a period, and download as CSV."
+            />
+          ) : null}
           <AppText variant="caption" color="textMuted" align="center">
             PDF or CSV, up to 10 MB. Twelve months finds the most, including
             yearly plans.

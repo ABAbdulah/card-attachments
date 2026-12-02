@@ -1,89 +1,50 @@
-# Design guide
+# CardSweep design guide
 
-Direction: **modern, minimalist, gamified**. The app handles money, so it must feel calm and trustworthy first. The game layer is a reward for good decisions, not decoration.
+A premium, friendly subscription tracker that feels like a calm indigo night. Warm serif type, a small card mascot, and arriving renewal notices give the welcome screen a specific character. The Juney reference informed the atmosphere only; its identity, layouts, artwork, and copy are not used.
 
-Tokens live in [mobile/src/theme/tokens.ts](mobile/src/theme/tokens.ts). Screens read them through `useTheme()` and never hardcode a colour, spacing value or radius.
+## Colour: 60 / 30 / 10
 
-## Sources
-
-| Source | Status | What it gave us |
-|---|---|---|
-| UI/UX Pro Max skill | Used | Fintech base: dark-first style, trust blue plus profit green palette, IBM Plex Sans, accessibility and touch rules below |
-| Watermelon UI | Used as reference only | Its components are web (React + Tailwind + Motion) and cannot be installed in React Native. The patterns listed under "Reference components" are rebuilt with Reanimated and SVG. |
-| Mobbin | Not connected | The Mobbin connector needs to be authorised before it can be searched. Task D-T1 covers pulling real-app references once it is. |
-
-## Principles
-
-1. **One number per screen.** Each screen leads with a single figure (due this month, saved so far) in the display size. Everything else is secondary.
-2. **Dark first, light supported.** Both themes are defined together and both pass WCAG AA contrast (checked by `mobile/__tests__/tokens.test.ts`).
-3. **Three functional colours only.** Blue is action, green is money saved, amber is game reward. Red is reserved for destructive actions and "still charging you" warnings.
-4. **Flat surfaces.** Depth comes from surface colour steps and 1px borders, not shadows or blur.
-5. **Motion explains a change.** Totals count down when a subscription is switched off; nothing animates purely for decoration.
-
-## Tokens
-
-### Colour
-
-| Role | Dark | Light | Use |
+| Share | Role | Dark | Light |
 |---|---|---|---|
-| background | `#0B1120` | `#F8FAFC` | Screen background |
-| surface | `#131C2E` | `#FFFFFF` | Cards, tab bar |
-| surfaceRaised | `#1B2640` | `#EEF2F7` | Selected tabs, secondary buttons, ring tracks |
-| text | `#F8FAFC` | `#0F172A` | Primary text |
-| textMuted | `#94A3B8` | `#475569` | Secondary text |
-| primary | `#2563EB` | `#1E40AF` | Buttons, active tab |
-| success | `#10B981` | `#047857` | Savings, cancelled state |
-| reward | `#F59E0B` | `#B45309` | Streak, XP, badges |
-| danger | `#F87171` | `#DC2626` | Delete, charge warnings |
+| 60% | Canvas | `#14102B` | `#F3EEFF` |
+| 30% | Raised / card | `#1E1745` to `#282046` | `#FFFFFF` / `#EBE4F8` |
+| 10% | Action / key figures | Cream `#FBF6EC` | Deep indigo `#1E1745` |
+| Accent | Selected state | Purple `#7C5CE6` | Purple `#6F50D1` |
+| Accent | Reward / signature glow | Peach `#FFB88A` | Peach `#FFB88A` |
+| Semantic | Saved | Green `#55C99B` | Green `#096B56` |
+| Semantic | Destructive | Red `#FF8585` | Red `#A92E39` |
 
-### Type
+Dark surfaces approximate 6?10% white over indigo. Thin borders use 12% white. Cream text and muted lavender are checked for AA contrast; the phone illustration has its own always-dark lock screen so its cream clock remains legible in either app theme. The light palette follows the same role split and follows the device appearance setting.
 
-IBM Plex Sans, bundled in `mobile/assets/fonts` (Regular, Medium, SemiBold, Bold). Scale: display 40, title 24, heading 18, body 16, label 14, caption 12. Every money figure uses tabular numbers so digits do not shift while animating.
+## Type
 
-### Spacing, shape, motion
+- **Fraunces** variable: screen headlines, welcome wordmark, totals.
+- **Nunito Sans** variable: controls, body, merchant rows, captions.
+- Both fonts are bundled under `mobile/assets/fonts`, linked with `npx react-native-asset`; their SIL OFL notices are in `mobile/assets/licenses`.
+- Use tabular numerals for money. Text supports a 2? font multiplier.
 
-- Spacing on a 4pt grid: 4, 8, 12, 16, 24, 32, 48.
-- Radius: 8 (chips), 12 (inputs), 16 (cards), 24 (sheets), full (pills, toggles).
-- Motion: 150ms fast, 220ms base, 320ms slow; springs for presses, toggles and celebrations. Reduced-motion setting is respected everywhere.
-- Touch targets at least 48dp. Icons from Lucide only, one stroke weight, never emoji.
+## Shape and layout
 
-## Gamification
+- The welcome screen leads with the CardSweep mascot and wordmark, a specific short headline, a 9:19.5 animated phone, one sample disclaimer, and two sign-in actions.
+- Home leads with the monthly due amount, a compact setup line and sheet, three next renewals, one review banner, and one slim reward strip.
+- Lists use hairlines. Surfaces use deep translucent-looking purple fills and a quiet 12% border. Buttons are cream pills in dark mode; cards are not all separate white boxes.
+- Use radial SVG light behind selected headlines and the phone only. Keep it subtle and cheap; no linear purple-pink gradients or blur filters.
+- The four-tab structure is unchanged. The bottom bar height includes the device bottom inset.
 
-The game layer rewards the three behaviours that make the product valuable: reviewing, cancelling and coming back.
+## Mascot and merchant marks
 
-| Mechanic | Rule | Where it shows |
-|---|---|---|
-| **Savings ring** | Money saved per month from cancelled subscriptions, against a goal the user sets | Home (small), Progress (large) |
-| **XP and level** | XP for confirming a detected subscription, cancelling one, uploading a statement, adding one manually | Progress |
-| **Monthly streak** | One upload or full review per calendar month keeps the streak | Progress, Home chip |
-| **Badges** | First scan, First cancel, Clean sweep (all detections reviewed), Saved 10k / 50k / 100k, 3 / 6 / 12-month streak, Verified (a cancellation confirmed by a later statement) | Progress |
-| **Celebration** | Toggling a subscription off: haptic, total counts down, short confetti burst, "+XP" chip | Subscriptions list and detail |
+The CardSweep mascot is a card with eyes, a smile, and a sweeping ring. `Mascot` supports happy, sleepy, and celebrating expressions and appears on Welcome, empty states, rewards, and the app icon. Merchant SVGs are bundled offline from Simple Icons under CC0 in `mobile/assets/brands`; a React Native SVG path registry renders them without network access. Unavailable marks fall back to API-coloured initials.
 
-Rules that keep it minimalist and honest:
+## Motion
 
-- The game lives on the **Progress** tab and in short moments after an action. It never covers financial information.
-- No lost-streak guilt notifications, no fake urgency, no rewards for subscribing to anything.
-- All game values are computed on the server so they follow the account across devices.
+Motion explains arrival or change. Welcome notifications enter on a UI-thread shared value with a spring-like drop, push older notices down, then leave upward. The loop pauses when the screen is unfocused or the app backgrounds. Reduced motion shows a static three-notification state. Use short 150?300ms feedback for controls; do not add decorative movement elsewhere.
 
-## Navigation
+## Do / don't
 
-Four bottom tabs, each with icon and label: **Home**, **Subscriptions**, **Cards**, **Progress**. Settings opens from the Home header. Import, Review, Add/Edit and Paywall are modal flows above the tabs.
+**Do** keep financial facts easy to scan, keep sample values explicitly illustrative, use real merchant identities where available, preserve privacy and cancellation wording, and retain accessibility labels, 48dp targets, reduce-motion support, and light/dark contrast.
 
-## Reference components (Watermelon UI, to port)
+**Don't** invent user counts or social proof, copy the reference brand, fetch logos at runtime, use emoji, introduce extra accent colours, use gradients between purple and pink, or stack generic icon-heading-caption triplets.
 
-| Watermelon entry | Used for |
-|---|---|
-| Subscription Calendar | Upcoming renewals view on Home |
-| Labeled Progress Indicator | Statement import progress (extracting, reading, detecting) |
-| Onboarding Checklist | First-run checklist that also awards the first XP |
-| Switch Mode | Spring feel of the active/cancelled toggle |
-| Returns Calculator Snippet | Animated number counting on totals |
+## Review checklist
 
-## Screen checklist (apply before a screen is called done)
-
-- One primary action per screen.
-- Both themes checked; text contrast at least 4.5:1.
-- Safe areas respected; list content not hidden behind the tab bar.
-- Loading shows skeletons, empty states explain the next step, errors offer retry.
-- Every tappable element has a pressed state and an accessibility label.
-- Works at the largest system text size and with reduced motion on.
+Check Welcome, sign-in, onboarding, Home, Subscriptions, Review, Cards, Progress, Settings, Alerts, Paywall, empty/loading/error states, toasts and celebration in both themes. Check both Android three-button and gesture navigation, large text, line wrapping, contrast, and notification animation frames.

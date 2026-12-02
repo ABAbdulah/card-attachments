@@ -8,8 +8,6 @@ import {
   View,
 } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeOut,
   SlideInDown,
   SlideOutDown,
 } from 'react-native-reanimated';
@@ -24,10 +22,45 @@ type Props = {
   children: ReactNode;
 };
 
-/** Bottom sheet over a dimmed screen. Tapping the scrim or the back button closes it. */
+/** Bottom sheet. The independent scrim cannot move when the keyboard resizes the panel. */
 export function Sheet({ visible, onClose, title, children }: Props) {
   const { colors, radius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
+
+  const content = (
+    <View style={styles.root}>
+      <Pressable
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+      />
+      <Animated.View
+          entering={SlideInDown.springify().damping(20).stiffness(220)}
+          exiting={SlideOutDown.duration(160)}
+          style={[
+            styles.panel,
+            {
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.xl,
+              borderTopRightRadius: radius.xl,
+              borderColor: colors.border,
+              padding: spacing.xl,
+              paddingBottom: insets.bottom + spacing.xl,
+              gap: spacing.lg,
+            },
+          ]}
+        >
+          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          {title ? (
+            <AppText variant="heading" accessibilityRole="header">
+              {title}
+            </AppText>
+          ) : null}
+          {children}
+      </Animated.View>
+    </View>
+  );
 
   return (
     <Modal
@@ -36,58 +69,28 @@ export function Sheet({ visible, onClose, title, children }: Props) {
       animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
-      navigationBarTranslucent
     >
-      {visible ? (
-        <KeyboardAvoidingView
-          style={styles.fill}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-          <Animated.View
-            entering={FadeIn.duration(180)}
-            exiting={FadeOut.duration(120)}
-            style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-          >
-            <Pressable
-              style={styles.fill}
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-            />
-          </Animated.View>
-          <Animated.View
-            entering={SlideInDown.springify().damping(20).stiffness(220)}
-            exiting={SlideOutDown.duration(160)}
-            style={[
-              styles.panel,
-              {
-                backgroundColor: colors.surface,
-                borderTopLeftRadius: radius.xl,
-                borderTopRightRadius: radius.xl,
-                borderColor: colors.border,
-                padding: spacing.xl,
-                paddingBottom: insets.bottom + spacing.xl,
-                gap: spacing.lg,
-              },
-            ]}
-          >
-            <View style={[styles.handle, { backgroundColor: colors.border }]} />
-            {title ? (
-              <AppText variant="heading" accessibilityRole="header">
-                {title}
-              </AppText>
-            ) : null}
-            {children}
-          </Animated.View>
+      {visible ? Platform.OS === 'ios' ? (
+        <KeyboardAvoidingView style={styles.root} behavior="padding">
+          {content}
         </KeyboardAvoidingView>
-      ) : null}
+      ) : content : null}
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, justifyContent: 'flex-end' },
-  panel: { borderWidth: 1, borderBottomWidth: 0, maxHeight: '88%' },
+  root: { flex: 1 },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    maxHeight: '88%',
+    elevation: 12,
+  },
   handle: {
     alignSelf: 'center',
     width: 40,

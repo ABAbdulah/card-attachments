@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { formatMoney } from '../lib/format';
+import { useTheme } from '../theme';
 import type { TypographyVariant } from '../theme/tokens';
 import type { ColorTokens } from '../theme/tokens';
 import { AppText } from './AppText';
@@ -24,6 +25,7 @@ export function MoneyCounter({
   suffix,
 }: Props) {
   const reduced = useReducedMotion();
+  const { fonts } = useTheme();
   const [shown, setShown] = useState(value);
   const from = useRef(value);
 
@@ -58,6 +60,14 @@ export function MoneyCounter({
       accessibilityLabel={`${formatMoney(value, currency)}${suffix ?? ''}`}
       numberOfLines={1}
       adjustsFontSizeToFit
+      // Tabular money uses the same display face as the other primary figures.
+      style={{
+        fontFamily: fonts.display,
+        fontWeight: '600',
+        fontSize: variant === 'display' ? 54 : 34,
+        lineHeight: variant === 'display' ? 62 : 42,
+        letterSpacing: -0.5,
+      }}
     >
       {formatMoney(shown, currency)}
       {suffix ? (

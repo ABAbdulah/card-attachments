@@ -1,4 +1,4 @@
-import { API_URL } from '../config';
+import { forgetApiUrl, resolveApiUrl } from '../config';
 import { useSession } from '../store/session';
 import type { Session } from './types';
 
@@ -30,7 +30,7 @@ function refreshSession(): Promise<Session | null> {
       const current = useSession.getState().session;
       if (!current) return null;
       try {
-        const res = await fetch(`${API_URL}/auth/refresh`, {
+        const res = await fetch(`${await resolveApiUrl()}/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken: current.refreshToken }),
@@ -66,13 +66,14 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await fetch(`${API_URL}${path}`, {
+      return await fetch(`${await resolveApiUrl()}${path}`, {
         method,
         headers,
         body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
         signal: controller.signal,
       });
     } catch (err) {
+      forgetApiUrl();
       const aborted = (err as Error)?.name === 'AbortError';
       throw new ApiError(
         aborted

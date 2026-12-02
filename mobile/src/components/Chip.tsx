@@ -19,16 +19,16 @@ type Props = {
 /** Selectable pill, or a static status tag when it has no onPress. */
 export function Chip({ label, selected, onPress, icon: Icon, tone }: Props) {
   const { colors, radius, spacing } = useTheme();
-  const accent = tone ? colors[tone] : colors.primary;
+  const accent = tone ? colors[tone] : colors.secondary;
   const fg = selected ? colors.onPrimary : tone ? accent : colors.text;
   const style = {
     backgroundColor: selected
-      ? colors.primary
+      ? colors.secondary
       : tone
       ? `${accent}1F`
       : colors.surfaceRaised,
     borderColor: selected
-      ? colors.primary
+      ? colors.secondary
       : tone
       ? 'transparent'
       : colors.border,
@@ -68,5 +68,5 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   static: { minHeight: 26 },
-  interactive: { minHeight: 38 },
+  interactive: { minHeight: 48 },
 });

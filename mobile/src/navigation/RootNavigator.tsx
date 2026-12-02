@@ -29,6 +29,7 @@ import { SubscriptionsScreen } from '../features/subscriptions/SubscriptionsScre
 import { useSession } from '../store/session';
 import { useTheme } from '../theme';
 import { fonts, iconSize } from '../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
   AppStackParamList,
   AuthStackParamList,
@@ -55,16 +56,22 @@ const ProgressIcon = ({ color }: IconProps) => (
 
 function Tabs() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: fonts.medium, fontWeight: '500', fontSize: 12 },
         tabBarStyle: {
           backgroundColor: colors.surface,
+          opacity: 1,
           borderTopColor: colors.border,
+          borderTopWidth: 1,
+          height: 56 + insets.bottom,
+          paddingTop: 4,
+          paddingBottom: insets.bottom,
         },
       }}
     >

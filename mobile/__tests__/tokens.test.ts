@@ -33,5 +33,15 @@ describe.each([
 
   it('onPrimary is readable on primary', () => {
     expect(contrast(c.onPrimary, c.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.secondary, c.background)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.phoneText, c.phoneBackground)).toBeGreaterThanOrEqual(7);
+    expect(contrast(c.phoneMuted, c.phoneBackground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('primary and secondary text stay readable on tinted surfaces', () => {
+    for (const surface of [c.surfaceRaised, c.surfaceTint]) {
+      expect(contrast(c.text, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.textMuted, surface)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

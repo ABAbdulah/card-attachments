@@ -1,4 +1,4 @@
-import { Award, Check, CircleAlert, Info, Sparkles } from 'lucide-react-native';
+import { Award, Check, CircleAlert, Info } from 'lucide-react-native';
 import { useEffect, useMemo } from 'react';
 import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '../lib/haptics';
 import { useUi } from '../store/ui';
 import { useTheme } from '../theme';
+import { Mascot } from './Mascot';
 import { AppText } from './AppText';
 
 /** Global toast, shown above everything for 3.5 seconds. */
@@ -82,25 +83,17 @@ export function ToastHost() {
   );
 }
 
-const CONFETTI_COLORS = [
-  '#F59E0B',
-  '#10B981',
-  '#3B82F6',
-  '#F472B6',
-  '#A78BFA',
-  '#FBBF24',
-];
-
 function ConfettiPiece({ index }: { index: number }) {
   const { width, height } = Dimensions.get('window');
+  const { colors } = useTheme();
   const seed = useMemo(
     () => ({
       x: Math.random() * width,
       drift: (Math.random() - 0.5) * 160,
-      delay: Math.random() * 250,
+      delay: Math.random() * 250 + index,
       rotate: Math.random() * 720 - 360,
       size: 6 + Math.random() * 6,
-      color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+
     }),
     [index, width],
   );
@@ -127,7 +120,7 @@ function ConfettiPiece({ index }: { index: number }) {
         {
           width: seed.size,
           height: seed.size * 1.6,
-          backgroundColor: seed.color,
+          backgroundColor: colors.glow,
         },
         style,
       ]}
@@ -191,7 +184,7 @@ export function CelebrationHost() {
         ]}
       >
         <View style={[styles.icon, { backgroundColor: `${colors.reward}26` }]}>
-          <Sparkles color={colors.reward} size={30} />
+          <Mascot size={60} expression="celebrating" />
         </View>
         <AppText variant="heading" align="center">
           {celebration.title}

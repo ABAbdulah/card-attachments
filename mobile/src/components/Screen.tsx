@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 
@@ -102,6 +103,7 @@ export function Screen({
       ? spacing.lg
       : insets.bottom + spacing.xxxl) as number,
     gap: spacing.lg,
+    flexGrow: 1,
   };
 
   return (
@@ -109,6 +111,22 @@ export function Screen({
       style={[styles.flex, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <View pointerEvents="none" style={styles.atmosphere}>
+        <Svg width="100%" height={320}>
+          <Defs>
+            <RadialGradient id="screenVioletGlow" cx="50%" cy="0%" r="85%">
+              <Stop offset="0" stopColor={colors.secondary} stopOpacity="0.1" />
+              <Stop offset="1" stopColor={colors.background} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="screenPeachGlow" cx="85%" cy="20%" r="65%">
+              <Stop offset="0" stopColor={colors.glow} stopOpacity="0.045" />
+              <Stop offset="1" stopColor={colors.background} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#screenVioletGlow)" />
+          <Rect width="100%" height="100%" fill="url(#screenPeachGlow)" />
+        </Svg>
+      </View>
       {header}
       {scroll ? (
         <ScrollView
@@ -190,13 +208,14 @@ export function HeaderButton({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  atmosphere: { position: 'absolute', top: 0, left: 0, right: 0, height: 320 },
   header: {},
   headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   actions: { flexDirection: 'row', alignItems: 'center' },
   iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

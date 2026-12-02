@@ -27,7 +27,7 @@ export function ProgressRing({
   progress,
   size = 180,
   stroke = 14,
-  color = 'success',
+  color = 'secondary',
   children,
   accessibilityLabel,
 }: RingProps) {

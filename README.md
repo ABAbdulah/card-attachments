@@ -22,7 +22,7 @@ cp .env.example .env          # first time only
 npm install
 npx prisma migrate deploy     # create tables
 npm run db:seed               # merchant catalog
-npm run dev                   # http://localhost:3000/health/ready
+npm run dev                   # http://localhost:3010/health/ready
 ```
 
 Checks: `npm test` (needs the `subtrack_test` database: `docker compose exec postgres psql -U subtrack -c "CREATE DATABASE subtrack_test;"` once, then `DATABASE_URL=postgresql://subtrack:subtrack@localhost:5440/subtrack_test npx prisma migrate deploy`), `npm run typecheck`.
@@ -52,7 +52,7 @@ npm start                     # Metro, keep it running
 npm run android               # in a second terminal
 ```
 
-The app reaches the local API at `localhost:3000` through `adb reverse tcp:3000 tcp:3000` (`npm run android` sets it up; run it again after reconnecting a phone or restarting the emulator). If port 8081 is taken by another project, run `npm start -- --port 8088` and also run `adb reverse tcp:8081 tcp:8088`.
+The app reaches the local API at `localhost:3010` through `adb reverse tcp:3010 tcp:3010` (`npm run android` sets it up; run it again after reconnecting a phone or restarting the emulator). If port 8081 is taken by another project, run `npm start -- --port 8088` and also run `adb reverse tcp:8081 tcp:8088`.
 
 Checks: `npm test`, `npm run typecheck`, `npm run lint`.
 

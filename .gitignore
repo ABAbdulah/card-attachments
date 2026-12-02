@@ -3,3 +3,7 @@
 
 # Private notes with passwords and keys: never commit
 /SECRETS.md
+
+# Personal start-up notes and editor files: keep local
+/SETUP.md
+/.idea/
