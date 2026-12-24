@@ -2,12 +2,20 @@
   "migIndex": 1,
   "data": [
     {
-      "path": "assets/fonts/Fraunces.ttf",
-      "sha1": "be0892e8a942dd56dc7f26235f5af8c01f676d4d"
+      "path": "assets/fonts/PlusJakartaSans-Regular.ttf",
+      "sha1": "afe62617839ff272c7327b9d9952b7fd5a83212d"
     },
     {
-      "path": "assets/fonts/NunitoSans.ttf",
-      "sha1": "d5e91757eb11752de78158655c2936fc197d8a44"
+      "path": "assets/fonts/PlusJakartaSans-Medium.ttf",
+      "sha1": "092dd32cecc58fac076df29b26a50893839fefad"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-SemiBold.ttf",
+      "sha1": "a8ed6791865820ec898d202887ddda1c96d9e8cc"
+    },
+    {
+      "path": "assets/fonts/PlusJakartaSans-Bold.ttf",
+      "sha1": "b34bd60b82b03c5a30634b5212c4c1f5ba9444a0"
     }
   ]
 }

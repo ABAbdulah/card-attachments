@@ -1,106 +1,61 @@
-import { StyleSheet, View } from 'react-native';
 import type { Subscription } from '../../api/types';
-import { AppText } from '../../components/AppText';
+import { ListRow } from '../../components/List';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
-import { PressableScale } from '../../components/Pressable';
-import { Toggle } from '../../components/Toggle';
-import { CADENCE_LABEL, formatDay, formatMoney } from '../../lib/format';
-import { useTheme } from '../../theme';
+import {
+  CADENCE_EACH,
+  formatDay,
+  formatMoney,
+  relativeDay,
+} from '../../lib/format';
 
 type Props = {
   subscription: Subscription;
   currency: string;
   onPress: () => void;
-  onToggle: (active: boolean) => void;
 };
 
-export function SubscriptionRow({
-  subscription: s,
-  currency,
-  onPress,
-  onToggle,
-}: Props) {
-  const { colors, radius, spacing } = useTheme();
+/** Shows the price that is really charged, not a monthly average, because that is what the bank app shows. */
+export function SubscriptionRow({ subscription: s, currency, onPress }: Props) {
   const active = s.status === 'ACTIVE';
   const meta = active
     ? s.trialEndsAt
-      ? `Free trial · ends ${formatDay(s.trialEndsAt)}`
+      ? `Free trial ends ${formatDay(s.trialEndsAt)}`
       : s.nextRenewal
-      ? `${CADENCE_LABEL[s.cadence]} · renews ${formatDay(s.nextRenewal)}`
-      : CADENCE_LABEL[s.cadence]
+      ? relativeDay(s.nextRenewal)
+      : 'No date set'
     : s.verifiedAt
-    ? 'Cancelled · confirmed by statement'
+    ? 'Confirmed by your statement'
+    : s.cancelledAt
+    ? `Cancelled ${formatDay(s.cancelledAt)}`
     : 'Cancelled';
 
   return (
-    <PressableScale
+    <ListRow
+      leading={
+        <MerchantAvatar
+          name={s.name}
+          slug={s.merchantSlug}
+          category={s.category}
+          color={s.brandColor}
+          muted={!active}
+        />
+      }
+      title={s.name}
+      meta={meta}
+      metaColor={
+        active && s.trialEndsAt
+          ? 'reward'
+          : !active && s.verifiedAt
+          ? 'success'
+          : 'textMuted'
+      }
+      amount={formatMoney(s.cost.perCharge, currency)}
+      amountNote={`${s.cost.basis === 'estimated' ? 'est. ' : ''}${
+        CADENCE_EACH[s.cadence]
+      }`}
+      dim={!active}
       onPress={onPress}
-      scaleTo={0.98}
-      accessibilityRole="button"
-      accessibilityLabel={`${s.name}, ${formatMoney(
-        s.cost.monthly,
-        currency,
-      )} a month, ${meta}`}
       accessibilityHint="Opens details"
-      style={[
-        styles.row,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          borderRadius: radius.lg,
-          padding: spacing.md,
-          gap: spacing.md,
-        },
-      ]}
-    >
-      <MerchantAvatar name={s.name} color={s.brandColor} muted={!active} />
-      <View style={styles.flex}>
-        <AppText
-          variant="bodyStrong"
-          numberOfLines={1}
-          color={active ? 'text' : 'textMuted'}
-        >
-          {s.name}
-        </AppText>
-        <AppText
-          variant="caption"
-          color={
-            s.trialEndsAt
-              ? 'reward'
-              : s.verifiedAt && !active
-              ? 'success'
-              : 'textMuted'
-          }
-          numberOfLines={1}
-        >
-          {meta}
-        </AppText>
-      </View>
-      <View style={styles.right}>
-        <AppText
-          variant="bodyStrong"
-          tabular
-          color={active ? 'text' : 'textMuted'}
-          style={!active && styles.struck}
-        >
-          {formatMoney(s.cost.monthly, currency)}
-        </AppText>
-        <AppText variant="caption" color="textMuted">
-          {s.cost.basis === 'actual' ? 'per month' : 'est. per month'}
-        </AppText>
-      </View>
-      <Toggle
-        value={active}
-        onChange={onToggle}
-        accessibilityLabel={`${s.name} active`}
-      />
-    </PressableScale>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
-  flex: { flex: 1 },
-  right: { alignItems: 'flex-end' },
-  struck: { textDecorationLine: 'line-through' },
-});

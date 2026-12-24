@@ -1,273 +1,354 @@
-import { Award, Flame, Lock, Share2, Target } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Award, Lock, Scissors, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { errorMessage } from '../../api/client';
-import { useProgress, useUpdateMe } from '../../api/queries';
-import type { Progress } from '../../api/types';
+import { useProgress, useSubscriptions, useUpdateMe } from '../../api/queries';
+import type { Progress, Subscription } from '../../api/types';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { ProgressBar, ProgressRing } from '../../components/Progress';
-import { Screen } from '../../components/Screen';
+import {
+  IconTile,
+  LinkText,
+  List,
+  ListRow,
+  Section,
+} from '../../components/List';
+import { MerchantAvatar } from '../../components/MerchantAvatar';
+import { MoneyCounter } from '../../components/MoneyCounter';
+import { ProgressBar } from '../../components/Progress';
+import { HeaderButton, Screen } from '../../components/Screen';
 import { Sheet } from '../../components/Sheet';
 import { ErrorState, Skeleton } from '../../components/States';
-import { Surface } from '../../components/Surface';
-import { formatDay, formatMoney } from '../../lib/format';
+import { formatDay, formatMoney, readable } from '../../lib/format';
 import { toast } from '../../store/ui';
 import { useTheme } from '../../theme';
 
+/** The Savings tab: money first, the game second. */
 export function ProgressScreen() {
   const { data, error, isLoading, refetch, isRefetching } = useProgress();
-  return (
-    <Screen title="Progress" refreshing={isRefetching} onRefresh={refetch}>
-      {isLoading ? (
-        <>
-          <Skeleton height={260} />
-          <Skeleton height={120} />
-        </>
-      ) : error || !data ? (
-        <ErrorState error={error} onRetry={refetch} />
-      ) : (
-        <ProgressContent data={data} />
-      )}
-    </Screen>
-  );
-}
+  const subscriptions = useSubscriptions();
 
-function ProgressContent({ data }: { data: Progress }) {
-  const { colors, spacing, radius } = useTheme();
-  const [goalOpen, setGoalOpen] = useState(false);
-  const [badge, setBadge] = useState<Progress['badges'][number] | null>(null);
-  const { savings, streak } = data;
-  const currency = savings.currency;
-
-  // Without a goal, the ring shows what share of the original spend has been cut.
-  const ringTarget =
-    savings.goalMonthly ?? savings.monthly + savings.activeMonthly;
-  const ring = ringTarget > 0 ? savings.monthly / ringTarget : 0;
-  const levelSpan = data.nextLevelXp ? data.nextLevelXp - data.levelStartXp : 1;
-  const earned = data.badges.filter(b => b.earned).length;
-
-  const share = () =>
+  const share = ({ savings }: Progress) =>
     Share.share({
       message:
         savings.monthly > 0
           ? `I cut ${formatMoney(
               savings.monthly,
-              currency,
+              savings.currency,
             )} a month of subscriptions I wasn’t using, with CardSweep.`
           : 'I’m tracking every subscription on my card with CardSweep.',
     }).catch(() => undefined);
 
   return (
-    <>
-      <Surface
-        style={[
-          styles.center,
-          { gap: spacing.lg, paddingVertical: spacing.xl },
-        ]}
-      >
-        <ProgressRing
-          progress={ring}
-          accessibilityLabel={
-            savings.goalMonthly
-              ? `Savings goal ${Math.round(ring * 100)} percent reached`
-              : `${Math.round(ring * 100)} percent of spend cut`
-          }
-        >
-          <AppText variant="overline" color="textMuted">
-            SAVING
-          </AppText>
-          <AppText
-            variant="title"
-            color="success"
-            tabular
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={{ maxWidth: 140 }}
-          >
-            {formatMoney(savings.monthly, currency)}
-          </AppText>
-          <AppText variant="caption" color="textMuted">
-            a month
-          </AppText>
-        </ProgressRing>
-        <AppText variant="body" color="textMuted" align="center">
-          {savings.goalMonthly
-            ? `${Math.round(Math.min(ring, 1) * 100)}% of your ${formatMoney(
-                savings.goalMonthly,
-                currency,
-              )} goal`
-            : savings.monthly > 0
-            ? `You cut ${Math.round(ring * 100)}% of your subscription spend.`
-            : 'Cancel a subscription you don’t use to start your savings.'}
-          {savings.lifetime >= 1
-            ? `\n${formatMoney(savings.lifetime, currency)} saved so far.`
-            : ''}
-        </AppText>
-        <View style={[styles.row, { gap: spacing.sm }]}>
-          <Button
-            label={savings.goalMonthly ? 'Change goal' : 'Set a goal'}
-            variant="secondary"
-            icon={Target}
-            compact
-            onPress={() => setGoalOpen(true)}
-          />
-          <Button
-            label="Share"
-            variant="secondary"
+    <Screen
+      title="Savings"
+      actions={
+        data ? (
+          <HeaderButton
             icon={Share2}
-            compact
-            onPress={share}
+            label="Share your savings"
+            onPress={() => share(data)}
           />
-        </View>
-      </Surface>
+        ) : undefined
+      }
+      refreshing={isRefetching}
+      onRefresh={() => {
+        refetch();
+        subscriptions.refetch();
+      }}
+    >
+      {isLoading ? (
+        <>
+          <Skeleton height={130} />
+          <Skeleton height={220} />
+        </>
+      ) : error || !data ? (
+        <ErrorState error={error} onRetry={refetch} />
+      ) : (
+        <>
+          <Saved data={data} />
+          <WhatYouCut
+            cancelled={(subscriptions.data?.subscriptions ?? []).filter(
+              s => s.status === 'CANCELLED',
+            )}
+            currency={data.savings.currency}
+          />
+          <Level data={data} />
+        </>
+      )}
+    </Screen>
+  );
+}
 
-      <View style={[styles.row, { gap: spacing.md }]}>
-        <Surface style={[styles.flex, { gap: spacing.sm }]}>
-          <AppText variant="overline" color="textMuted">
-            LEVEL {data.level}
+function Saved({ data }: { data: Progress }) {
+  const { spacing } = useTheme();
+  const [goalOpen, setGoalOpen] = useState(false);
+  const { monthly, lifetime, goalMonthly, activeMonthly, currency } =
+    data.savings;
+  // The running total starts at zero on the day of the first cancellation.
+  const hasTotal = lifetime >= 1;
+  const share = goalMonthly ? monthly / goalMonthly : 0;
+
+  return (
+    <View style={{ gap: spacing.xl }}>
+      <View style={{ gap: spacing.xs }}>
+        <AppText variant="body" color="textMuted">
+          {hasTotal ? 'Saved so far' : 'You save each month'}
+        </AppText>
+        <MoneyCounter
+          value={hasTotal ? lifetime : monthly}
+          currency={currency}
+          color={monthly > 0 ? 'success' : 'text'}
+        />
+        {hasTotal ? (
+          <AppText variant="body" color="textMuted">
+            and{' '}
+            <AppText variant="bodyStrong" tabular>
+              {formatMoney(monthly, currency)}
+            </AppText>{' '}
+            more every month
           </AppText>
-          <AppText variant="bodyStrong">{data.title}</AppText>
+        ) : monthly === 0 ? (
+          <AppText variant="body" color="textMuted">
+            Cancel one subscription you don’t use, and what you save shows here.
+          </AppText>
+        ) : null}
+      </View>
+
+      {goalMonthly ? (
+        <View style={{ gap: spacing.sm }}>
+          <View style={[styles.row, { gap: spacing.md }]}>
+            <AppText variant="body" style={styles.flex}>
+              Goal: {formatMoney(goalMonthly, currency)} a month
+            </AppText>
+            <LinkText
+              label="Change"
+              accessibilityLabel="Change your goal"
+              onPress={() => setGoalOpen(true)}
+            />
+          </View>
           <ProgressBar
-            progress={
-              data.nextLevelXp ? (data.xp - data.levelStartXp) / levelSpan : 1
-            }
-            color="reward"
-            accessibilityLabel="Progress to next level"
+            progress={share}
+            color="success"
+            accessibilityLabel="Savings goal"
           />
           <AppText variant="caption" color="textMuted" tabular>
-            {data.nextLevelXp
-              ? `${data.nextLevelXp - data.xp} XP to level ${data.level + 1}`
-              : `${data.xp} XP`}
-          </AppText>
-        </Surface>
-        <Surface style={[styles.flex, { gap: spacing.sm }]}>
-          <AppText variant="overline" color="textMuted">
-            STREAK
-          </AppText>
-          <View style={[styles.row, { gap: spacing.xs }]}>
-            <Flame
-              color={streak.months > 0 ? colors.reward : colors.textMuted}
-              size={22}
-            />
-            <AppText
-              variant="title"
-              color={streak.months > 0 ? 'reward' : 'textMuted'}
-              tabular
-            >
-              {streak.months}
-            </AppText>
-          </View>
-          <AppText variant="caption" color="textMuted">
-            {streak.activeThisMonth
-              ? 'months in a row'
-              : streak.months > 0
-              ? 'Scan this month to keep it'
-              : 'Scan monthly to build it'}
-          </AppText>
-        </Surface>
-      </View>
-
-      <View style={{ gap: spacing.sm }}>
-        <View style={[styles.row, styles.between]}>
-          <AppText variant="heading">Badges</AppText>
-          <AppText variant="label" color="textMuted" tabular>
-            {earned} of {data.badges.length}
+            {share >= 1
+              ? 'Goal reached'
+              : `${Math.round(share * 100)}%, ${formatMoney(
+                  goalMonthly - monthly,
+                  currency,
+                )} a month to go`}
           </AppText>
         </View>
-        <View style={[styles.grid, { gap: spacing.sm }]}>
-          {data.badges.map(b => (
-            <Pressable
-              key={b.id}
-              onPress={() => setBadge(b)}
-              accessibilityRole="button"
-              accessibilityLabel={`${b.name}, ${
-                b.earned ? 'earned' : 'locked'
-              }`}
-              style={[
-                styles.badge,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: b.earned ? colors.reward : colors.border,
-                  borderRadius: radius.lg,
-                  padding: spacing.md,
-                  gap: spacing.xs,
-                },
-              ]}
-            >
-              {b.earned ? (
-                <Award color={colors.reward} size={28} />
-              ) : (
-                <Lock color={colors.textMuted} size={24} />
-              )}
-              <AppText
-                variant="caption"
-                color={b.earned ? 'text' : 'textMuted'}
-                align="center"
-                numberOfLines={2}
-              >
-                {b.name}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      {data.recent.length ? (
-        <View style={{ gap: spacing.sm }}>
-          <AppText variant="heading">Recent XP</AppText>
-          <Surface padded={false}>
-            {data.recent.map((r, i) => (
-              <View
-                key={r.id}
-                style={[
-                  styles.row,
-                  styles.between,
-                  {
-                    padding: spacing.md,
-                    borderTopWidth: i ? StyleSheet.hairlineWidth : 0,
-                    borderTopColor: colors.border,
-                  },
-                ]}
-              >
-                <View>
-                  <AppText variant="body">{r.label}</AppText>
-                  <AppText variant="caption" color="textMuted">
-                    {formatDay(r.at)}
-                  </AppText>
-                </View>
-                <AppText variant="bodyStrong" color="reward" tabular>
-                  +{r.xp}
-                </AppText>
-              </View>
-            ))}
-          </Surface>
-        </View>
-      ) : null}
+      ) : (
+        <Button
+          label="Set a savings goal"
+          variant="secondary"
+          onPress={() => setGoalOpen(true)}
+        />
+      )}
 
       <GoalSheet
         visible={goalOpen}
         onClose={() => setGoalOpen(false)}
         currency={currency}
-        current={savings.goalMonthly}
-        suggestion={savings.activeMonthly * 0.2}
+        current={goalMonthly}
+        suggestion={activeMonthly * 0.2}
       />
-      <Sheet
-        visible={badge !== null}
-        onClose={() => setBadge(null)}
-        title={badge?.name}
+    </View>
+  );
+}
+
+function WhatYouCut({
+  cancelled,
+  currency,
+}: {
+  cancelled: Subscription[];
+  currency: string;
+}) {
+  const navigation = useNavigation();
+  if (!cancelled.length)
+    return (
+      <Section title="What you cut">
+        <ListRow
+          leading={<IconTile icon={Scissors} tone="success" />}
+          title="Nothing yet"
+          meta="Look for one you have not used this month"
+          metaLines={2}
+          onPress={() =>
+            navigation.navigate('Tabs', { screen: 'Subscriptions' })
+          }
+          accessibilityHint="Opens your subscriptions"
+        />
+      </Section>
+    );
+  return (
+    <Section title="What you cut" right={String(cancelled.length)}>
+      <List>
+        {[...cancelled]
+          .sort((a, b) => b.cost.monthly - a.cost.monthly)
+          .map(s => (
+            <ListRow
+              key={s.id}
+              leading={
+                <MerchantAvatar
+                  name={s.name}
+                  slug={s.merchantSlug}
+                  category={s.category}
+                  color={s.brandColor}
+                />
+              }
+              title={s.name}
+              meta={
+                s.verifiedAt
+                  ? 'Confirmed by your statement'
+                  : s.cancelledAt
+                  ? `Cancelled ${formatDay(s.cancelledAt)}`
+                  : 'Cancelled'
+              }
+              metaColor={s.verifiedAt ? 'success' : 'textMuted'}
+              amount={formatMoney(s.cost.monthly, currency)}
+              amountNote="a month"
+              amountColor="success"
+              onPress={() =>
+                navigation.navigate('SubscriptionDetail', { id: s.id })
+              }
+            />
+          ))}
+      </List>
+    </Section>
+  );
+}
+
+/** Level, badges and streak in one small block. Everything else is behind it. */
+function Level({ data }: { data: Progress }) {
+  const { spacing } = useTheme();
+  const [open, setOpen] = useState(false);
+  const { level, title, xp, levelStartXp, nextLevelXp, streak, badges } = data;
+  const earned = badges.filter(b => b.earned);
+  const next = badges.find(b => !b.earned);
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Level ${level}, ${title}. ${earned.length} of ${badges.length} badges.`}
+        accessibilityHint="Shows your badges"
+        style={{ gap: spacing.md }}
       >
-        <AppText variant="body" color="textMuted">
-          {badge?.description}
+        <View style={[styles.row, { gap: spacing.md }]}>
+          <AppText variant="heading" style={styles.flex}>
+            Level {level}, {title}
+          </AppText>
+          <AppText variant="label" color="textMuted" tabular>
+            {nextLevelXp ? `${nextLevelXp - xp} XP to go` : `${xp} XP`}
+          </AppText>
+        </View>
+        <ProgressBar
+          progress={
+            nextLevelXp ? (xp - levelStartXp) / (nextLevelXp - levelStartXp) : 1
+          }
+          color="reward"
+          height={6}
+        />
+        {earned.length ? (
+          <View style={[styles.wrap, { gap: spacing.sm }]}>
+            {earned.map(b => (
+              <Medal key={b.id} earned />
+            ))}
+          </View>
+        ) : null}
+        <AppText variant="caption" color="textMuted">
+          {next ? `Next badge: ${next.name}. ${readable(next.description)}` : 'Every badge earned.'}{' '}
+          <AppText variant="caption" color="link">
+            See all
+          </AppText>
         </AppText>
-        <AppText variant="label" color={badge?.earned ? 'reward' : 'textMuted'}>
-          {badge?.earned && badge.earnedAt
-            ? `Earned ${formatDay(badge.earnedAt)}`
-            : 'Not earned yet'}
-        </AppText>
+      </Pressable>
+
+      <Sheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={`${earned.length} of ${badges.length} badges`}
+      >
+        <ScrollView
+          style={styles.shrink}
+          contentContainerStyle={{ gap: spacing.xl }}
+        >
+          {streak.months > 0 ? (
+            <AppText variant="body" color="textMuted">
+              Streak: {streak.months} {streak.months === 1 ? 'month' : 'months'}
+              .{streak.activeThisMonth
+                ? ''
+                : ' Scan a statement this month to keep it.'}
+            </AppText>
+          ) : null}
+          <List>
+            {[...badges]
+              .sort((a, b) => Number(b.earned) - Number(a.earned))
+              .map(b => (
+                <ListRow
+                  key={b.id}
+                  leading={<Medal earned={b.earned} />}
+                  title={b.name}
+                  meta={
+                    b.earned && b.earnedAt
+                      ? `Earned ${formatDay(b.earnedAt)}`
+                      : readable(b.description)
+                  }
+                  metaLines={2}
+                  dim={!b.earned}
+                />
+              ))}
+          </List>
+          {data.recent.length ? (
+            <Section title="Recent XP">
+              <List>
+                {data.recent.map(r => (
+                  <ListRow
+                    key={r.id}
+                    title={r.label}
+                    meta={formatDay(r.at)}
+                    amount={`+${r.xp}`}
+                    amountColor="reward"
+                  />
+                ))}
+              </List>
+            </Section>
+          ) : null}
+        </ScrollView>
       </Sheet>
     </>
+  );
+}
+
+function Medal({ earned }: { earned: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.medal,
+        {
+          backgroundColor: earned ? `${colors.reward}26` : colors.surfaceRaised,
+        },
+      ]}
+    >
+      {earned ? (
+        <Award color={colors.reward} size={22} />
+      ) : (
+        <Lock color={colors.textMuted} size={18} />
+      )}
+    </View>
   );
 }
 
@@ -294,11 +375,25 @@ function GoalSheet({
   const update = useUpdateMe();
   const amount = Number(value);
 
+  const save = (goal: number | null) =>
+    update.mutate(
+      { savingsGoalMonthly: goal },
+      {
+        onSuccess: onClose,
+        onError: e => toast(errorMessage(e), 'error'),
+      },
+    );
+
   return (
     <Sheet visible={visible} onClose={onClose} title="Monthly savings goal">
       <AppText variant="body" color="textMuted">
-        How much do you want to cut from subscriptions each month? Most people
-        start with 20% of what they spend.
+        How much do you want to cut from subscriptions each month?
+        {suggestion > 0
+          ? ` A fifth of what you pay now is ${formatMoney(
+              Math.round(suggestion),
+              currency,
+            )}.`
+          : ''}
       </AppText>
       <Input
         label={`Goal in ${currency}`}
@@ -310,23 +405,13 @@ function GoalSheet({
         label="Save goal"
         disabled={!(amount > 0)}
         loading={update.isPending}
-        onPress={() =>
-          update.mutate(
-            { savingsGoalMonthly: amount },
-            {
-              onSuccess: onClose,
-              onError: e => toast(errorMessage(e), 'error'),
-            },
-          )
-        }
+        onPress={() => save(amount)}
       />
       {current ? (
         <Button
           label="Remove goal"
           variant="ghost"
-          onPress={() =>
-            update.mutate({ savingsGoalMonthly: null }, { onSuccess: onClose })
-          }
+          onPress={() => save(null)}
         />
       ) : null}
     </Sheet>
@@ -335,15 +420,14 @@ function GoalSheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { alignItems: 'center' },
+  shrink: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  between: { justifyContent: 'space-between' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  badge: {
-    width: '31.5%',
+  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  medal: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    minHeight: 104,
   },
 });

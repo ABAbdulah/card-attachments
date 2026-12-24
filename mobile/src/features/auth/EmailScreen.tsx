@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, errorMessage } from '../../api/client';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { Screen } from '../../components/Screen';
+import { PageTitle, Screen } from '../../components/Screen';
 import type { AuthScreenProps } from '../../navigation/types';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -36,8 +36,6 @@ export function EmailScreen({ navigation }: AuthScreenProps<'Email'>) {
   return (
     <Screen
       leading="back"
-      title="What’s your email?"
-      subtitle="We’ll send you a 6-digit code. No password to remember."
       footer={
         <Button
           label="Send code"
@@ -47,6 +45,10 @@ export function EmailScreen({ navigation }: AuthScreenProps<'Email'>) {
         />
       }
     >
+      <PageTitle
+        title="What’s your email?"
+        body="We send you a 6-digit code. No password to remember."
+      />
       <Input
         label="Email"
         icon={Mail}

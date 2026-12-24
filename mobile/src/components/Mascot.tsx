@@ -11,16 +11,16 @@ export function Mascot({ size = 64, expression = 'happy' }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 80 80" accessibilityLabel="CardSweep mascot">
       <Circle cx={40} cy={40} r={35} fill="none" stroke={colors.glow} strokeWidth={3} strokeDasharray="94 126" strokeLinecap="round" transform="rotate(-55 40 40)" />
-      <Rect x={17} y={22} width={46} height={38} rx={12} fill={colors.primary} />
+      <Rect x={17} y={22} width={46} height={38} rx={12} fill={colors.text} />
       {sleepy ? (
-        <Path d="M27 39q5 5 10 0m6 0q5 5 10 0" fill="none" stroke={colors.onPrimary} strokeWidth={3} strokeLinecap="round" />
+        <Path d="M27 39q5 5 10 0m6 0q5 5 10 0" fill="none" stroke={colors.background} strokeWidth={3} strokeLinecap="round" />
       ) : (
         <>
-          <Circle cx={33} cy={39} r={2.8} fill={colors.onPrimary} />
-          <Circle cx={48} cy={39} r={2.8} fill={colors.onPrimary} />
+          <Circle cx={33} cy={39} r={2.8} fill={colors.background} />
+          <Circle cx={48} cy={39} r={2.8} fill={colors.background} />
         </>
       )}
-      <Path d={sleepy ? 'M35 49q5-3 10 0' : 'M34 48q6 7 12 0'} fill="none" stroke={colors.onPrimary} strokeWidth={2.6} strokeLinecap="round" />
+      <Path d={sleepy ? 'M35 49q5-3 10 0' : 'M34 48q6 7 12 0'} fill="none" stroke={colors.background} strokeWidth={2.6} strokeLinecap="round" />
       <Path d="M21 30h38" fill="none" stroke={colors.secondary} strokeWidth={2.4} strokeLinecap="round" opacity={0.8} />
       {celebrating ? (
         <>

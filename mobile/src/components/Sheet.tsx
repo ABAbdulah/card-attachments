@@ -1,17 +1,23 @@
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
-  SlideInDown,
-  SlideOutDown,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '../theme';
 import { AppText } from './AppText';
 
@@ -22,59 +28,145 @@ type Props = {
   children: ReactNode;
 };
 
-/** Bottom sheet. The independent scrim cannot move when the keyboard resizes the panel. */
+/**
+ * Callers often clear the sheet's data in the same update that closes it, so
+ * while frozen this keeps the last open content on screen until it has slid away.
+ */
+const Body = memo(
+  function SheetBody({
+    title,
+    children,
+  }: {
+    title?: string;
+    children: ReactNode;
+    frozen: boolean;
+  }) {
+    return (
+      <>
+        {title ? (
+          <AppText variant="heading" accessibilityRole="header">
+            {title}
+          </AppText>
+        ) : null}
+        {children}
+      </>
+    );
+  },
+  (_prev, next) => next.frozen,
+);
+
+/**
+ * Bottom sheet. Slides up once, with no bounce, and slides back down before the
+ * modal unmounts. The independent scrim cannot move when the keyboard resizes the panel.
+ */
 export function Sheet({ visible, onClose, title, children }: Props) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, radius, spacing, motion } = useTheme();
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+
+  // Stays true through the closing slide; the modal unmounts when it ends.
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+
+  const progress = useSharedValue(0);
+  const panelHeight = useSharedValue(window.height);
+  const measured = useRef(false);
+  const wanted = useRef(visible);
+
+  const slideUp = useCallback(() => {
+    progress.value = withTiming(1, {
+      duration: motion.slow,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [progress, motion.slow]);
+
+  const unmount = useCallback(() => {
+    // Reopened while the last frame was on its way: keep it.
+    if (wanted.current) return;
+    measured.current = false;
+    setMounted(false);
+  }, []);
+
+  useEffect(() => {
+    wanted.current = visible;
+    if (visible) {
+      // First open waits for onLayout, so the slide starts from the real height.
+      if (measured.current) slideUp();
+      return;
+    }
+    if (!measured.current) {
+      unmount();
+      return;
+    }
+    Keyboard.dismiss();
+    progress.value = withTiming(
+      0,
+      { duration: motion.base, easing: Easing.in(Easing.cubic) },
+      finished => {
+        if (finished) scheduleOnRN(unmount);
+      },
+    );
+  }, [visible, slideUp, unmount, progress, motion.base]);
+
+  const panelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - progress.value) * panelHeight.value }],
+  }));
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
   const content = (
-    <View style={styles.root}>
-      <Pressable
-        style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-      />
+    <View style={styles.root} pointerEvents={visible ? 'auto' : 'none'}>
+      <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+      </Animated.View>
       <Animated.View
-          entering={SlideInDown.springify().damping(20).stiffness(220)}
-          exiting={SlideOutDown.duration(160)}
-          style={[
-            styles.panel,
-            {
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
-              borderColor: colors.border,
-              padding: spacing.xl,
-              paddingBottom: insets.bottom + spacing.xl,
-              gap: spacing.lg,
-            },
-          ]}
-        >
-          <View style={[styles.handle, { backgroundColor: colors.border }]} />
-          {title ? (
-            <AppText variant="heading" accessibilityRole="header">
-              {title}
-            </AppText>
-          ) : null}
+        onLayout={e => {
+          panelHeight.value = e.nativeEvent.layout.height;
+          if (measured.current) return;
+          measured.current = true;
+          if (wanted.current) slideUp();
+        }}
+        style={[
+          styles.panel,
+          {
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: radius.xl,
+            borderTopRightRadius: radius.xl,
+            borderColor: colors.border,
+            padding: spacing.xl,
+            paddingBottom: insets.bottom + spacing.xl,
+            gap: spacing.lg,
+          },
+          panelStyle,
+        ]}
+      >
+        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+        <Body title={title} frozen={!visible}>
           {children}
+        </Body>
       </Animated.View>
     </View>
   );
 
   return (
     <Modal
-      visible={visible}
+      visible={mounted}
       transparent
       animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      {visible ? Platform.OS === 'ios' ? (
+      {Platform.OS === 'ios' ? (
         <KeyboardAvoidingView style={styles.root} behavior="padding">
           {content}
         </KeyboardAvoidingView>
-      ) : content : null}
+      ) : (
+        content
+      )}
     </Modal>
   );
 }

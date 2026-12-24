@@ -25,6 +25,8 @@ const schema = z
 
     /** RevenueCat sends this value in the Authorization header of its webhooks. */
     REVENUECAT_WEBHOOK_SECRET: z.string().optional(),
+    /** RevenueCat secret API key, used to check who has Pro. Purchases are off without it. */
+    REVENUECAT_API_KEY: z.string().optional(),
     /** Lets the app switch a test account to Pro without a purchase. Never enable in production. */
     ALLOW_DEV_UPGRADE: flag,
 

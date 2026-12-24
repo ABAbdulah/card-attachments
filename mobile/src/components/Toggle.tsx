@@ -20,9 +20,12 @@ type Props = {
 
 const WIDTH = 52;
 const HEIGHT = 32;
-const THUMB = 26;
+const THUMB = 24;
 
-/** Active/cancelled switch with a spring thumb. Green means the subscription is active (still charging). */
+/**
+ * On/off switch with a spring thumb. On is a filled purple track, off is an outline
+ * with a small grey thumb, so the two never differ by colour alone.
+ */
 export function Toggle({
   value,
   onChange,
@@ -43,16 +46,24 @@ export function Toggle({
     backgroundColor: interpolateColor(
       progress.value,
       [0, 1],
-      [colors.surfaceRaised, colors.success],
+      [colors.background, colors.primary],
     ),
     borderColor: interpolateColor(
       progress.value,
       [0, 1],
-      [colors.border, colors.success],
+      [colors.textMuted, colors.primary],
     ),
   }));
   const thumb = useAnimatedStyle(() => ({
-    transform: [{ translateX: progress.value * (WIDTH - THUMB - 6) }],
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [colors.textMuted, colors.onPrimary],
+    ),
+    transform: [
+      { translateX: progress.value * (WIDTH - THUMB - 8) },
+      { scale: 0.7 + progress.value * 0.3 },
+    ],
   }));
 
   return (
@@ -74,7 +85,7 @@ export function Toggle({
             width: WIDTH,
             height: HEIGHT,
             borderRadius: HEIGHT / 2,
-            borderWidth: 1,
+            borderWidth: 2,
             padding: 2,
             justifyContent: 'center',
           },
@@ -87,7 +98,6 @@ export function Toggle({
               width: THUMB,
               height: THUMB,
               borderRadius: THUMB / 2,
-              backgroundColor: '#FFFFFF',
             },
             thumb,
           ]}

@@ -43,14 +43,14 @@ export function Segmented<T extends string>({
               styles.item,
               {
                 borderRadius: radius.full,
-                backgroundColor: active ? colors.surfaceRaised : 'transparent',
+                backgroundColor: active ? colors.primary : 'transparent',
                 paddingHorizontal: spacing.sm,
               },
             ]}
           >
             <AppText
               variant="label"
-              color={active ? 'text' : 'textMuted'}
+              color={active ? 'onPrimary' : 'textMuted'}
               numberOfLines={1}
             >
               {option.label}

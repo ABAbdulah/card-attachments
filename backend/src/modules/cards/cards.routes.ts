@@ -10,6 +10,8 @@ import { getUserOrThrow } from '../users/users.service.js';
 
 export const cardsRouter = Router();
 
+const FREE_MERCHANTS = 3;
+
 const cardSchema = z.object({
   nickname: z.string().trim().min(1).max(40),
   bank: z.string().trim().max(60).nullable().optional(),
@@ -78,7 +80,8 @@ cardsRouter.delete(
 
 /**
  * Card exposure: every merchant that has charged the user's cards, so they can
- * see where the card is saved, including one-off shops.
+ * see where the card is saved, including one-off shops. The free plan sees the
+ * most recent ones and how many more there are, or all of them for a day after a reward video.
  */
 cardsRouter.get(
   '/exposure',
@@ -121,9 +124,14 @@ cardsRouter.get(
       }
     }
 
+    // Transactions are read newest first, so groups are ordered by latest charge.
+    const all = [...groups.values()];
+    const unlocked = user.plan === 'PRO' || (user.merchantsUnlockedUntil ?? 0) > new Date();
+    const visible = unlocked ? all : all.slice(0, FREE_MERCHANTS);
     res.json({
       currency: user.homeCurrency,
-      merchants: [...groups.values()].map((g) => {
+      hiddenCount: all.length - visible.length,
+      merchants: visible.map((g) => {
         const catalog = CATALOG_BY_SLUG.get(g.key);
         const sub = tracked.get(g.key);
         return {

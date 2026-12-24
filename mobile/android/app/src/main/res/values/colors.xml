@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="app_background">#14102B</color>
-    <color name="ic_launcher_background">#14102B</color>
+    <!-- Centre of the icon's violet gradient: the splash screen's icon circle. -->
+    <color name="ic_launcher_background">#250860</color>
 </resources>

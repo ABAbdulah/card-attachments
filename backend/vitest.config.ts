@@ -9,6 +9,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: 'postgresql://subtrack:subtrack@localhost:5440/subtrack_test',
       ANTHROPIC_API_KEY: '',
+      REVENUECAT_API_KEY: 'sk_test',
+      REVENUECAT_WEBHOOK_SECRET: 'hook-secret',
     },
   },
 });

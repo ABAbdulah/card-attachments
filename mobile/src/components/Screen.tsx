@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { ChevronLeft, X } from 'lucide-react-native';
+import { ArrowLeft, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -16,11 +16,15 @@ import { useTheme } from '../theme';
 import { AppText } from './AppText';
 
 type Props = {
+  /** Shown in the one-line header, next to the buttons. */
   title?: string;
-  subtitle?: string;
+  /** Small picture before the title, for example the app icon. */
+  mark?: ReactNode;
   children: ReactNode;
-  /** "back" shows a chevron, "close" an X (for modal flows). */
+  /** "back" shows an arrow, "close" an X (for modal flows). */
   leading?: 'back' | 'close';
+  /** What the leading button does, when it is not "leave this screen". */
+  onLeading?: () => void;
   actions?: ReactNode;
   footer?: ReactNode;
   scroll?: boolean;
@@ -30,9 +34,10 @@ type Props = {
 
 export function Screen({
   title,
-  subtitle,
+  mark,
   children,
   leading,
+  onLeading,
   actions,
   footer,
   scroll = true,
@@ -42,67 +47,58 @@ export function Screen({
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const LeadingIcon = leading === 'close' ? X : ChevronLeft;
+  const LeadingIcon = leading === 'close' ? X : ArrowLeft;
 
   const header =
-    title || leading || actions ? (
+    title || mark || leading || actions ? (
       <View
         style={[
           styles.header,
           {
-            paddingHorizontal: spacing.lg,
-            paddingTop: insets.top + spacing.sm,
-            paddingBottom: spacing.sm,
+            minHeight: insets.top + spacing.xs + HEADER_HEIGHT,
+            paddingTop: insets.top + spacing.xs,
+            paddingLeft: leading ? spacing.sm : spacing.xl - 4,
+            paddingRight: spacing.sm + 2,
           },
         ]}
       >
-        <View style={styles.headerRow}>
-          {leading ? (
-            <Pressable
-              onPress={() => navigation.goBack()}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={leading === 'close' ? 'Close' : 'Back'}
-              style={[
-                styles.iconButton,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
+        {leading ? (
+          <Pressable
+            onPress={onLeading ?? (() => navigation.goBack())}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={leading === 'close' ? 'Close' : 'Back'}
+            style={styles.iconButton}
+          >
+            <LeadingIcon color={colors.text} size={24} />
+          </Pressable>
+        ) : null}
+        {mark}
+        <View style={styles.flex}>
+          {title ? (
+            <AppText
+              variant={leading ? 'screen' : 'title'}
+              accessibilityRole="header"
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
             >
-              <LeadingIcon color={colors.text} size={22} />
-            </Pressable>
+              {title}
+            </AppText>
           ) : null}
-          <View style={styles.flex} />
-          <View style={[styles.actions, { gap: spacing.sm }]}>{actions}</View>
         </View>
-        {title ? (
-          <AppText
-            variant="title"
-            accessibilityRole="header"
-            style={{ marginTop: leading || actions ? spacing.md : 0 }}
-          >
-            {title}
-          </AppText>
-        ) : null}
-        {subtitle ? (
-          <AppText
-            variant="body"
-            color="textMuted"
-            style={{ marginTop: spacing.xs }}
-          >
-            {subtitle}
-          </AppText>
-        ) : null}
+        {actions}
       </View>
     ) : (
       <View style={{ height: insets.top }} />
     );
 
   const contentStyle = {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.xl - 4,
+    paddingTop: spacing.md,
     paddingBottom: (footer
-      ? spacing.lg
+      ? spacing.xl
       : insets.bottom + spacing.xxxl) as number,
-    gap: spacing.lg,
+    gap: spacing.xl,
     flexGrow: 1,
   };
 
@@ -138,7 +134,7 @@ export function Screen({
               <RefreshControl
                 refreshing={!!refreshing}
                 onRefresh={onRefresh}
-                tintColor={colors.primary}
+                tintColor={colors.link}
                 colors={[colors.primary]}
                 progressBackgroundColor={colors.surface}
               />
@@ -155,7 +151,8 @@ export function Screen({
           style={[
             styles.footer,
             {
-              padding: spacing.lg,
+              paddingHorizontal: spacing.xl - 4,
+              paddingTop: spacing.md + 4,
               paddingBottom: insets.bottom + spacing.lg,
               borderTopColor: colors.border,
               backgroundColor: colors.background,
@@ -169,7 +166,30 @@ export function Screen({
   );
 }
 
-/** Round icon button for screen headers (settings, alerts, add). */
+/** Large title at the top of the content, for screens that open with a statement or a question. */
+export function PageTitle({
+  title,
+  body,
+}: {
+  title: string;
+  body?: ReactNode;
+}) {
+  const { spacing } = useTheme();
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <AppText variant="title" accessibilityRole="header">
+        {title}
+      </AppText>
+      {body ? (
+        <AppText variant="body" color="textMuted">
+          {body}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+/** Icon button for screen headers (settings, alerts, add). */
 export function HeaderButton({
   icon: Icon,
   label,
@@ -185,20 +205,16 @@ export function HeaderButton({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[
-        styles.iconButton,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
+      style={styles.iconButton}
     >
-      <Icon color={colors.text} size={20} />
+      <Icon color={colors.text} size={23} />
       {badge ? (
         <View
           style={[
             styles.badge,
-            { backgroundColor: colors.danger, borderColor: colors.surface },
+            { backgroundColor: colors.danger, borderColor: colors.background },
           ]}
         />
       ) : null}
@@ -206,24 +222,23 @@ export function HeaderButton({
   );
 }
 
+/** The height of a header button, so titles line up on screens without one. */
+const HEADER_HEIGHT = 48;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   atmosphere: { position: 'absolute', top: 0, left: 0, right: 0, height: 320 },
-  header: {},
-  headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-  actions: { flexDirection: 'row', alignItems: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   iconButton: {
     width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
+    height: HEADER_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badge: {
     position: 'absolute',
-    top: 9,
-    right: 10,
+    top: 11,
+    right: 11,
     width: 10,
     height: 10,
     borderRadius: 5,

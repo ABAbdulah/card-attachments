@@ -2,35 +2,51 @@ import { useNavigation } from '@react-navigation/native';
 import {
   Bell,
   ChevronRight,
-  Flame,
+  Plus,
   ScanLine,
-  Settings,
   ScanSearch,
+  Scissors,
+  Settings,
+  ShieldCheck,
 } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { useDashboard } from '../../api/queries';
-import type { Dashboard } from '../../api/types';
+import { Image, StyleSheet, View } from 'react-native';
+import { useDashboard, useSubscriptions } from '../../api/queries';
+import type { Dashboard, Subscription } from '../../api/types';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
-import { MerchantAvatar } from '../../components/MerchantAvatar';
+import { ListRow, Notice, Section } from '../../components/List';
 import { MoneyCounter } from '../../components/MoneyCounter';
 import { ProgressBar } from '../../components/Progress';
 import { HeaderButton, Screen } from '../../components/Screen';
+import { StackBar, useShade } from '../../components/StackBar';
 import { EmptyState, ErrorState, Skeleton } from '../../components/States';
-import { Surface } from '../../components/Surface';
-import { formatMoney, relativeDay } from '../../lib/format';
+import { formatMoney, monthName, todayIso } from '../../lib/format';
+import { monthOf } from '../../lib/schedule';
 import { useTheme } from '../../theme';
 import { Checklist } from './Checklist';
-
-
+import { HomeCharges } from './HomeCharges';
 
 export function HomeScreen() {
   const navigation = useNavigation();
-  const { data, error, isLoading, refetch, isRefetching } = useDashboard();
+  const dashboard = useDashboard();
+  const subscriptions = useSubscriptions();
+  const { data } = dashboard;
+  const error = dashboard.error ?? subscriptions.error;
+  const refresh = () => {
+    dashboard.refetch();
+    subscriptions.refetch();
+  };
 
   return (
     <Screen
-      title="Your subscriptions"
+      title="CardSweep"
+      mark={
+        <Image
+          source={require('../../../assets/brand/cardsweep-icon.png')}
+          style={styles.logo}
+          accessibilityIgnoresInvertColors
+        />
+      }
       actions={
         <>
           <HeaderButton
@@ -50,160 +66,192 @@ export function HomeScreen() {
           />
         </>
       }
-      refreshing={isRefetching}
-      onRefresh={refetch}
+      refreshing={dashboard.isRefetching}
+      onRefresh={refresh}
     >
-      {isLoading ? (
-        <HomeSkeleton />
+      {data && subscriptions.data ? (
+        <HomeContent
+          data={data}
+          subscriptions={subscriptions.data.subscriptions}
+        />
       ) : error ? (
-        <ErrorState error={error} onRetry={refetch} />
-      ) : data ? (
-        <HomeContent data={data} />
-      ) : null}
+        <ErrorState error={error} onRetry={refresh} />
+      ) : (
+        <HomeSkeleton />
+      )}
     </Screen>
   );
 }
 
-function HomeContent({ data }: { data: Dashboard }) {
+function HomeContent({
+  data,
+  subscriptions,
+}: {
+  data: Dashboard;
+  subscriptions: Subscription[];
+}) {
   const navigation = useNavigation();
-  const { colors, spacing, radius } = useTheme();
+  const { colors, spacing } = useTheme();
+  const { currency } = data;
   const empty = data.activeCount === 0 && data.cancelledCount === 0;
 
-  if (empty && data.pendingCandidates === 0) {
-    return (
-      <EmptyState
-        icon={ScanLine}
-        title="Let?s find your subscriptions"
-        body="Upload a bank statement to see recurring charges, or add them yourself."
-        action={
+  if (empty && data.pendingCandidates === 0) return <FirstTime />;
+
+  const review = data.pendingCandidates;
+
+  return (
+    <>
+      <View style={{ gap: spacing.sm }}>
+        <AppText variant="body" color="textMuted">
+          Left to pay in {monthName(monthOf(todayIso()))}
+        </AppText>
+        <MoneyCounter value={data.remainingThisMonth} currency={currency} />
+        <ProgressBar
+          progress={
+            data.dueThisMonth > 0 ? data.paidThisMonth / data.dueThisMonth : 0
+          }
+          accessibilityLabel="Paid so far this month"
+        />
+        <View style={[styles.between, { gap: spacing.md }]}>
+          <AppText variant="caption" color="textMuted" tabular>
+            {formatMoney(data.paidThisMonth, currency)} paid
+          </AppText>
+          <AppText variant="caption" color="textMuted" tabular>
+            {formatMoney(data.dueThisMonth, currency)} in total
+          </AppText>
+        </View>
+      </View>
+
+      {review > 0 ? (
+        <Notice
+          icon={ScanSearch}
+          right="Review"
+          onPress={() => navigation.navigate('Review')}
+          accessibilityLabel={`${review} ${
+            review === 1 ? 'charge needs' : 'charges need'
+          } your answer. Review.`}
+        >
+          <AppText variant="bodyStrong">
+            {review} {review === 1 ? 'charge needs' : 'charges need'} your answer
+          </AppText>
+        </Notice>
+      ) : null}
+
+      <HomeCharges
+        subscriptions={subscriptions}
+        currency={currency}
+        activeCount={data.activeCount}
+      />
+
+      {data.categories.length > 1 ? <WhereItGoes data={data} /> : null}
+
+      <View>
+        {data.savedMonthly > 0 ? (
+          <ListRow
+            leading={<Scissors color={colors.success} size={20} />}
+            title={`You cut ${formatMoney(data.savedMonthly, currency)} a month`}
+            trailing={<ChevronRight color={colors.textMuted} size={20} />}
+            onPress={() => navigation.navigate('Tabs', { screen: 'Progress' })}
+            accessibilityHint="Opens Savings"
+          />
+        ) : null}
+        <Checklist data={data} />
+      </View>
+    </>
+  );
+}
+
+/** The two biggest categories by name, the rest as one line. */
+function WhereItGoes({ data }: { data: Dashboard }) {
+  const { spacing } = useTheme();
+  const shade = useShade();
+  const { categories, currency } = data;
+  const named = categories.length > 3 ? 2 : categories.length;
+  const rest = categories.slice(named);
+  const rows = [
+    ...categories.slice(0, named),
+    ...(rest.length
+      ? [
+          {
+            name: `${rest.length} other categories`,
+            monthly: rest.reduce((sum, c) => sum + c.monthly, 0),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <Section
+      title="Where it goes"
+      right={`${formatMoney(data.monthlyAverage, currency)} a month`}
+    >
+      <View style={{ gap: spacing.md, marginTop: spacing.sm }}>
+        <StackBar parts={rows.map(r => r.monthly)} />
+        {rows.map((r, i) => (
+          <View key={r.name} style={[styles.row, { gap: spacing.md }]}>
+            <View style={[styles.dot, { backgroundColor: shade(i) }]} />
+            <AppText variant="body" style={styles.flex} numberOfLines={1}>
+              {r.name}
+            </AppText>
+            <AppText variant="bodyStrong" tabular>
+              {formatMoney(r.monthly, currency)}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </Section>
+  );
+}
+
+function FirstTime() {
+  const navigation = useNavigation();
+  const { colors, spacing } = useTheme();
+  return (
+    <EmptyState
+      mood="happy"
+      title="See what your card pays for"
+      body="Give CardSweep one bank statement. It lists every charge that repeats, with the date of the next one."
+      action={
+        <View style={{ gap: spacing.md }}>
           <Button
             label="Scan a statement"
             icon={ScanLine}
             onPress={() => navigation.navigate('Import')}
           />
-        }
-      />
-    );
-  }
-
-  const { progress } = data;
-  const levelSpan = progress.nextLevelXp
-    ? progress.nextLevelXp - progress.levelStartXp
-    : 1;
-  const levelProgress = progress.nextLevelXp
-    ? (progress.xp - progress.levelStartXp) / levelSpan
-    : 1;
-
-  return (
-    <>
-      <View style={{ gap: spacing.md }}>
-        <Surface style={{ gap: spacing.sm, backgroundColor: colors.surfaceTint, borderBottomRightRadius: 8 }}>
-          <AppText variant="label" color="textMuted">Due this month</AppText>
-          <MoneyCounter value={data.dueThisMonth} currency={data.currency} />
-          <AppText variant="caption" color="textMuted" numberOfLines={1}>
-            {formatMoney(data.paidThisMonth, data.currency)} paid / {formatMoney(data.remainingThisMonth, data.currency)} still to come
-          </AppText>
-          <View style={[styles.split, { borderTopColor: colors.border, paddingTop: spacing.sm, marginTop: spacing.xs }]}>
-            <Stat label="Monthly average" value={formatMoney(data.monthlyAverage, data.currency)} />
-            <Stat label="Per year" value={formatMoney(data.yearlyTotal, data.currency)} />
-          </View>
-        </Surface>
-        <Checklist data={data} />
-      </View>
-
-      <View style={{ gap: spacing.xs }}>
-        {data.upcoming.slice(0, 3).map(item => (
-          <Pressable
-            key={item.id + item.date}
-            onPress={() => navigation.navigate('SubscriptionDetail', { id: item.id })}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.name}, ${item.trial ? 'trial ends ' : 'renews '}${relativeDay(item.date)}, ${formatMoney(item.amount, data.currency)}`}
-            style={({ pressed }) => [styles.row, styles.renewal, { gap: spacing.md, borderBottomColor: colors.border, backgroundColor: pressed ? colors.surfaceRaised : 'transparent' }]}
-          >
-            <MerchantAvatar name={item.name} color={item.brandColor} size={38} />
-            <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>{item.name}</AppText>
-            <AppText variant="caption" color={item.trial ? 'reward' : 'textMuted'} numberOfLines={1}>
-              {item.trial ? `Trial ends ${relativeDay(item.date)}` : relativeDay(item.date)}
+          <Button
+            label="Add one by hand"
+            variant="secondary"
+            icon={Plus}
+            onPress={() => navigation.navigate('AddSubscription')}
+          />
+          <View style={[styles.row, styles.promise, { gap: spacing.sm }]}>
+            <ShieldCheck color={colors.success} size={18} />
+            <AppText variant="caption" color="textMuted" style={styles.shrink}>
+              No bank login. The file is read once, then deleted.
             </AppText>
-            <AppText variant="bodyStrong" tabular>{formatMoney(item.amount, data.currency)}</AppText>
-          </Pressable>
-        ))}
-      </View>
-
-      {data.pendingCandidates > 0 ? (
-        <Surface
-          onPress={() => navigation.navigate('Review')}
-          raised
-          accessibilityLabel={`${data.pendingCandidates} suggestions to review`}
-          style={[styles.row, { gap: spacing.md, backgroundColor: colors.surfaceRaised }]}
-        >
-          <ScanSearch color={colors.primary} size={22} />
-          <AppText variant="bodyStrong" style={styles.flex}>
-            {data.pendingCandidates} {data.pendingCandidates === 1 ? 'suggestion' : 'suggestions'} to review
-          </AppText>
-          <ChevronRight color={colors.textMuted} size={20} />
-        </Surface>
-      ) : null}
-
-      <Pressable
-        onPress={() => navigation.navigate('Tabs', { screen: 'Progress' })}
-        accessibilityRole="button"
-        accessibilityLabel={`Saving ${formatMoney(data.savedMonthly, data.currency)} a month. Level ${progress.level}, ${progress.title}. ${progress.streak.months} month streak.`}
-        style={[styles.rewardStrip, { borderTopColor: colors.border, borderBottomColor: colors.border }]}
-      >
-        <AppText variant="label" color="success" numberOfLines={1}>{formatMoney(data.savedMonthly, data.currency)} saved/mo</AppText>
-        <View style={[styles.levelBadge, { backgroundColor: `${colors.reward}26`, borderRadius: radius.sm }]}>
-          <AppText variant="label" color="reward" tabular>Lv {progress.level}</AppText>
+          </View>
         </View>
-        <View style={styles.progressFlex}>
-          <ProgressBar progress={levelProgress} color="reward" height={3} accessibilityLabel="Progress to next level" />
-        </View>
-        <View style={[styles.row, { gap: spacing.xs }]}>
-          <Flame color={progress.streak.months > 0 ? colors.reward : colors.textMuted} size={16} />
-          <AppText variant="label" color={progress.streak.months > 0 ? 'reward' : 'textMuted'} tabular>{progress.streak.months}</AppText>
-        </View>
-      </Pressable>
-
-    </>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.flex}>
-      <AppText variant="caption" color="textMuted">
-        {label}
-      </AppText>
-      <AppText variant="bodyStrong" tabular>
-        {value}
-      </AppText>
-    </View>
+      }
+    />
   );
 }
 
 function HomeSkeleton() {
   const { spacing } = useTheme();
   return (
-    <View style={{ gap: spacing.lg }} accessibilityLabel="Loading">
-      <Skeleton height={170} />
-      <Skeleton height={84} />
-      <Skeleton height={220} />
+    <View style={{ gap: spacing.xl }} accessibilityLabel="Loading">
+      <Skeleton height={110} />
+      <Skeleton height={260} />
+      <Skeleton height={130} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  split: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, gap: 16 },
-  renewal: { minHeight: 56, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
-  rewardStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
-  progressFlex: { flex: 1 },
-  levelBadge: {
-    minWidth: 32,
-    height: 32,
-    paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  between: { flexDirection: 'row', justifyContent: 'space-between' },
+  logo: { width: 32, height: 32, marginRight: 6 },
+  dot: { width: 10, height: 10, borderRadius: 3 },
+  promise: { justifyContent: 'center', marginTop: 6 },
 });

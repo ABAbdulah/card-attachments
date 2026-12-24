@@ -1,4 +1,3 @@
-import type { LucideIcon } from 'lucide-react-native';
 import { RefreshCw } from 'lucide-react-native';
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View, type DimensionValue } from 'react-native';
@@ -16,20 +15,25 @@ import { Button } from './Button';
 import { Mascot } from './Mascot';
 
 type EmptyProps = {
-  icon: LucideIcon;
   title: string;
   body?: string;
   action?: ReactNode;
+  mood?: 'happy' | 'sleepy';
 };
 
-export function EmptyState({ title, body, action }: EmptyProps) {
+export function EmptyState({
+  title,
+  body,
+  action,
+  mood = 'sleepy',
+}: EmptyProps) {
   const { spacing } = useTheme();
   return (
     <View
       style={[styles.center, { gap: spacing.md, paddingVertical: spacing.xxl }]}
     >
-      <Mascot size={72} expression="sleepy" />
-      <AppText variant="heading" align="center">
+      <Mascot size={88} expression={mood} />
+      <AppText variant="title" align="center" accessibilityRole="header">
         {title}
       </AppText>
       {body ? (
@@ -43,7 +47,7 @@ export function EmptyState({ title, body, action }: EmptyProps) {
         </AppText>
       ) : null}
       {action ? (
-        <View style={{ marginTop: spacing.sm, alignSelf: 'stretch' }}>
+        <View style={{ marginTop: spacing.md, alignSelf: 'stretch' }}>
           {action}
         </View>
       ) : null}

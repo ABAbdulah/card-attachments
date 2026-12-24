@@ -5,93 +5,102 @@ import {
   types,
 } from '@react-native-documents/picker';
 import {
-  CircleCheck,
-  FileText,
+  Check,
+  CircleAlert,
+  CreditCard,
   KeyRound,
-  Lock,
+  RotateCw,
   ShieldCheck,
-  Trash2,
   Upload,
 } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, errorMessage } from '../../api/client';
 import {
   useCards,
   useImportStatement,
+  useMe,
+  useUpdateMe,
   type PickedFile,
 } from '../../api/queries';
 import type { ImportResult } from '../../api/types';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
-import { Chip } from '../../components/Chip';
 import { Input } from '../../components/Input';
-import { ProgressBar } from '../../components/Progress';
-import { Screen } from '../../components/Screen';
+import {
+  LinkText,
+  List,
+  ListRow,
+  Notice,
+  Section,
+  Steps,
+} from '../../components/List';
+import { PageTitle, Screen } from '../../components/Screen';
 import { Sheet } from '../../components/Sheet';
-import { Surface } from '../../components/Surface';
 import { formatDay } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
+import { getPrefs, setPrefs } from '../../lib/prefs';
 import type { AppScreenProps } from '../../navigation/types';
-import { celebrateRewards, toast } from '../../store/ui';
+import { toast } from '../../store/ui';
 import { useTheme } from '../../theme';
+import { ScanAlerts } from './ScanAlerts';
+import { ScanArt } from './ScanArt';
 
-const STAGES = [
-  'Uploading securely',
-  'Reading your statement',
-  'Finding subscriptions',
-];
+const MAX_BYTES = 10 * 1024 * 1024;
 
 export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
   const { colors, spacing } = useTheme();
   const cards = useCards();
   const upload = useImportStatement();
+  const followStatement = useFollowStatementCurrency();
   const [file, setFile] = useState<PickedFile | null>(null);
   const [cardId, setCardId] = useState<string | undefined>();
+  const [cardOpen, setCardOpen] = useState(false);
   const [passwordPrompt, setPasswordPrompt] = useState<
     'required' | 'incorrect' | null
   >(null);
   const [password, setPassword] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [unsupportedFormat, setUnsupportedFormat] = useState(false);
+  const [error, setError] = useState<{
+    text: string;
+    tryCsv?: boolean;
+    /** The file never arrived, so the same one can be sent again. */
+    notSent?: boolean;
+  } | null>(null);
 
   const send = (picked: PickedFile, pdfPassword?: string) => {
     setError(null);
-    setUnsupportedFormat(false);
     upload.mutate(
       { file: picked, password: pdfPassword, cardId },
       {
-        onSuccess: res => {
+        onSuccess: async res => {
           haptics.success();
           setPassword('');
-          setResult(res);
-          if (res.rewards.xpGained > 0 || res.rewards.newBadges.length) {
-            celebrateRewards(
-              'Statement scanned',
-              res.rewards,
-              `${res.statement.charges} card payments read.`,
-            );
-          }
+          await followStatement(res);
+          if (res.candidates.length)
+            navigation.replace('Review', {
+              scan: { charges: res.statement.charges, alerts: res.alerts },
+            });
+          else setResult(res);
         },
         onError: err => {
-          if (
-            err instanceof ApiError &&
-            (err.code === 'PASSWORD_REQUIRED' ||
-              err.code === 'PASSWORD_INCORRECT')
-          ) {
+          const code = err instanceof ApiError ? err.code : null;
+          if (code === 'PASSWORD_REQUIRED' || code === 'PASSWORD_INCORRECT') {
             setPasswordPrompt(
-              err.code === 'PASSWORD_REQUIRED' ? 'required' : 'incorrect',
+              code === 'PASSWORD_REQUIRED' ? 'required' : 'incorrect',
             );
             return;
           }
-          if (err instanceof ApiError && err.code === 'PLAN_LIMIT') {
-            navigation.replace('Paywall', { reason: err.message });
+          if (code === 'PLAN_LIMIT') {
+            navigation.replace('Paywall', { reason: errorMessage(err) });
             return;
           }
           haptics.warning();
-          setError(errorMessage(err));
-          setUnsupportedFormat(err instanceof ApiError && err.code === 'UNSUPPORTED_FORMAT');
+          setError({
+            text: errorMessage(err),
+            tryCsv: code === 'UNSUPPORTED_FORMAT',
+            notSent: code === 'NETWORK' || code === 'TIMEOUT',
+          });
         },
       },
     );
@@ -104,11 +113,10 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
         mode: 'import',
       });
       if (!picked) return;
-      if (picked.size && picked.size > 10 * 1024 * 1024) {
-        setError(
-          'That file is larger than 10 MB. Download a shorter period from your bank.',
-        );
-        setUnsupportedFormat(false);
+      if (picked.size && picked.size > MAX_BYTES) {
+        setError({
+          text: 'That file is larger than 10 MB. Download a shorter period from your bank.',
+        });
         return;
       }
       const next = {
@@ -125,98 +133,132 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
     }
   };
 
+  const openFile = () => {
+    if (!file || !password) return;
+    setPasswordPrompt(null);
+    send(file, password);
+  };
+
   if (result)
     return (
-      <ImportDone
+      <NothingNew
         result={result}
-        onReview={() => navigation.replace('Review')}
         onClose={() => navigation.goBack()}
+        onCards={() => navigation.navigate('Tabs', { screen: 'Cards' })}
       />
     );
+
+  if (upload.isPending) return <Reading fileName={file?.name} />;
+
+  const card = cards.data?.cards.find(c => c.id === cardId);
 
   return (
     <Screen
       leading="close"
-      title="Scan a statement"
-      subtitle="We read your card payments and find what renews."
-    >
-      {upload.isPending ? (
-        <Progressing fileName={file?.name} />
-      ) : (
-        <>
-          <Surface style={{ gap: spacing.md }}>
-            <Promise
-              icon={ShieldCheck}
-              text="No bank login. You choose the file."
+      footer={
+        <View style={{ gap: spacing.md }}>
+          {error?.notSent && file ? (
+            <Button
+              label="Try again"
+              icon={RotateCw}
+              onPress={() => send(file, password || undefined)}
             />
-            <Promise
-              icon={Trash2}
-              text="Read in memory and deleted straight away."
-            />
-            <Promise
-              icon={Lock}
-              text="Only card payments are kept. Transfers and names are dropped."
-            />
-          </Surface>
-
-          {cards.data && cards.data.cards.length > 0 ? (
-            <View style={{ gap: spacing.sm }}>
-              <AppText variant="label" color="textMuted">
-                Which card is this?
-              </AppText>
-              <View style={[styles.wrap, { gap: spacing.sm }]}>
-                <Chip
-                  label="Detect automatically"
-                  selected={!cardId}
-                  onPress={() => setCardId(undefined)}
-                />
-                {cards.data.cards.map(c => (
-                  <Chip
-                    key={c.id}
-                    label={c.nickname}
-                    selected={cardId === c.id}
-                    onPress={() => setCardId(c.id)}
-                  />
-                ))}
-              </View>
-            </View>
           ) : null}
-
-          {error ? (
-            <Surface style={{ borderColor: colors.danger, gap: spacing.sm }}>
-              <AppText variant="bodyStrong" color="danger">
-                We couldn’t read that file
-              </AppText>
-              <AppText variant="body" color="textMuted">
-                {error}
-              </AppText>
-              {unsupportedFormat ? (
-                <AppText variant="body" color="textMuted">
-                  In your bank app, open Statements.{ '\n' }Choose a period and download as CSV.
-                </AppText>
-              ) : null}
-            </Surface>
-          ) : null}
-
           <Button
             label={error ? 'Choose another file' : 'Choose statement file'}
+            variant={error?.notSent ? 'secondary' : 'primary'}
             icon={Upload}
             onPress={choose}
           />
-          {unsupportedFormat ? (
-            <Button
-              label="Export as CSV instead"
-              variant="secondary"
-              onPress={choose}
-              accessibilityHint="In your bank app, open Statements, choose a period, and download as CSV."
-            />
-          ) : null}
           <AppText variant="caption" color="textMuted" align="center">
-            PDF or CSV, up to 10 MB. Twelve months finds the most, including
-            yearly plans.
+            PDF or CSV, up to 10 MB
           </AppText>
-        </>
+        </View>
+      }
+    >
+      {error ? (
+        <Notice icon={CircleAlert} iconTone="danger">
+          <AppText variant="bodyStrong" accessibilityRole="alert">
+            {error.notSent
+              ? 'Your statement was not sent'
+              : 'We couldn’t read that file'}
+          </AppText>
+          <AppText variant="body" color="textMuted">
+            {error.text}
+            {error.tryCsv
+              ? ' Many banks also offer the same statement as CSV. Try that one.'
+              : ''}
+          </AppText>
+        </Notice>
+      ) : (
+        <ScanArt />
       )}
+
+      <PageTitle
+        title="Scan a statement"
+        body="CardSweep finds every charge that repeats. Twelve months finds the most, including yearly plans."
+      />
+
+      <Section title="Get the file from your bank">
+        <View style={{ marginTop: spacing.md }}>
+          <Steps
+            steps={[
+              'Open your bank app and find Statements.',
+              'Choose the last 12 months.',
+              'Download it as PDF or CSV.',
+            ]}
+          />
+        </View>
+      </Section>
+
+      <Notice icon={ShieldCheck} iconTone="success">
+        <AppText variant="body">
+          No bank login. The file is read once and deleted. Only card payments
+          are kept.
+        </AppText>
+      </Notice>
+
+      {cards.data?.cards.length ? (
+        <ListRow
+          leading={<CreditCard color={colors.textMuted} size={20} />}
+          title={card ? card.nickname : 'Card found from the file'}
+          trailing={
+            <LinkText
+              label="Change"
+              accessibilityLabel="Change the card"
+              onPress={() => setCardOpen(true)}
+            />
+          }
+        />
+      ) : null}
+
+      <Sheet
+        visible={cardOpen}
+        onClose={() => setCardOpen(false)}
+        title="Which card is this statement for?"
+      >
+        <List>
+          {[
+            { id: undefined, nickname: 'Find it from the file' },
+            ...(cards.data?.cards ?? []),
+          ].map(c => (
+            <ListRow
+              key={c.id ?? 'auto'}
+              title={c.nickname}
+              checked={c.id === cardId}
+              trailing={
+                c.id === cardId ? (
+                  <Check color={colors.link} size={20} />
+                ) : undefined
+              }
+              onPress={() => {
+                setCardId(c.id);
+                setCardOpen(false);
+              }}
+            />
+          ))}
+        </List>
+      </Sheet>
 
       <Sheet
         visible={passwordPrompt !== null}
@@ -240,181 +282,106 @@ export function ImportScreen({ navigation }: AppScreenProps<'Import'>) {
               ? 'That password did not open the file.'
               : null
           }
-          onSubmitEditing={() =>
-            file && password && (setPasswordPrompt(null), send(file, password))
-          }
+          onSubmitEditing={openFile}
         />
-        <Button
-          label="Open statement"
-          disabled={!password}
-          onPress={() => {
-            if (!file) return;
-            setPasswordPrompt(null);
-            send(file, password);
-          }}
-        />
+        <Button label="Open statement" disabled={!password} onPress={openFile} />
       </Sheet>
     </Screen>
   );
 }
 
-function Promise({ icon: Icon, text }: { icon: typeof Lock; text: string }) {
-  const { colors, spacing } = useTheme();
-  return (
-    <View style={[styles.row, { gap: spacing.md }]}>
-      <Icon color={colors.success} size={20} />
-      <AppText variant="body" style={styles.flex}>
-        {text}
-      </AppText>
-    </View>
-  );
+/**
+ * Until the user picks a currency, ours is a guess from the phone's time zone. The
+ * first statement knows better, so totals switch to the currency it is in.
+ */
+function useFollowStatementCurrency() {
+  const me = useMe();
+  const update = useUpdateMe();
+  return async ({ statement }: ImportResult) => {
+    const { currencyGuessed } = await getPrefs();
+    const { currency } = statement.card;
+    if (!currencyGuessed || !currency) return;
+    try {
+      if (currency !== me.data?.user.homeCurrency) {
+        await update.mutateAsync({ homeCurrency: currency });
+        toast(`Totals now show in ${currency}, like your statement.`);
+      }
+      await setPrefs({ currencyGuessed: false });
+    } catch {
+      // The scan worked. A total in the guessed currency is no reason to stop here.
+    }
+  };
 }
 
-/** Staged progress while the single upload request runs. */
-function Progressing({ fileName }: { fileName?: string }) {
-  const { colors, spacing } = useTheme();
-  const [stage, setStage] = useState(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  useEffect(() => {
-    timers.current = [
-      setTimeout(() => setStage(1), 1200),
-      setTimeout(() => setStage(2), 3200),
-    ];
-    return () => timers.current.forEach(clearTimeout);
-  }, []);
-
+function Reading({ fileName }: { fileName?: string }) {
+  const { spacing } = useTheme();
   return (
-    <Surface style={{ gap: spacing.lg }}>
-      <View style={[styles.row, { gap: spacing.md }]}>
-        <FileText color={colors.primary} size={24} />
-        <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
-          {fileName ?? 'Statement'}
-        </AppText>
-      </View>
-      <ProgressBar
-        progress={(stage + 1) / (STAGES.length + 0.6)}
-        accessibilityLabel="Reading statement"
-      />
-      <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
-        {STAGES.map((label, i) => (
-          <View key={label} style={[styles.row, { gap: spacing.sm }]}>
-            <CircleCheck
-              color={i < stage ? colors.success : colors.border}
-              size={18}
-            />
-            <AppText variant="body" color={i <= stage ? 'text' : 'textMuted'}>
-              {label}
-              {i === stage ? '…' : ''}
+    <Screen scroll={false}>
+      <View style={[styles.reading, { gap: spacing.xl }]}>
+        <ScanArt fast />
+        <View style={{ gap: spacing.sm }} accessibilityLiveRegion="polite">
+          <AppText variant="title" align="center">
+            Reading your statement
+          </AppText>
+          {fileName ? (
+            <AppText
+              variant="body"
+              color="textMuted"
+              align="center"
+              numberOfLines={1}
+              ellipsizeMode="middle"
+            >
+              {fileName}
             </AppText>
-          </View>
-        ))}
+          ) : null}
+        </View>
       </View>
-    </Surface>
-  );
-}
-
-function ImportDone({
-  result,
-  onReview,
-  onClose,
-}: {
-  result: ImportResult;
-  onReview: () => void;
-  onClose: () => void;
-}) {
-  const { colors, spacing } = useTheme();
-  const { statement, candidates, alerts } = result;
-  const found = candidates.length;
-
-  return (
-    <Screen
-      leading="close"
-      title={
-        found
-          ? `Found ${found} ${found === 1 ? 'subscription' : 'subscriptions'}`
-          : 'Statement scanned'
-      }
-      subtitle={`${statement.bank} · ${formatDay(
-        statement.periodStart,
-      )} to ${formatDay(statement.periodEnd)}`}
-      footer={
-        found ? (
-          <Button label="Review what we found" onPress={onReview} />
-        ) : (
-          <Button label="Done" onPress={onClose} />
-        )
-      }
-    >
-      <Surface style={{ gap: spacing.md }}>
-        <Line label="Card payments read" value={String(statement.charges)} />
-        <Line label="Different merchants" value={String(statement.merchants)} />
-        {statement.duplicates ? (
-          <Line
-            label="Already imported before"
-            value={String(statement.duplicates)}
-          />
-        ) : null}
-        {result.updatedSubscriptions.length ? (
-          <Line
-            label="Subscriptions updated"
-            value={String(result.updatedSubscriptions.length)}
-          />
-        ) : null}
-      </Surface>
-
-      {alerts.map(a => (
-        <Surface
-          key={a.title}
-          style={{
-            gap: spacing.xs,
-            borderColor:
-              a.type === 'VERIFIED_CANCEL' ? colors.success : colors.danger,
-          }}
-        >
-          <AppText
-            variant="bodyStrong"
-            color={a.type === 'VERIFIED_CANCEL' ? 'success' : 'danger'}
-          >
-            {a.title}
-          </AppText>
-          <AppText variant="body" color="textMuted">
-            {a.body}
-          </AppText>
-        </Surface>
-      ))}
-
-      {!found ? (
-        <AppText variant="body" color="textMuted">
-          No new subscriptions in this statement. Everything that renews is
-          already on your list. Check the Cards tab to see every merchant that
-          charged this card.
-        </AppText>
-      ) : (
-        <AppText variant="body" color="textMuted">
-          Nothing is added until you confirm it.
-        </AppText>
-      )}
     </Screen>
   );
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function NothingNew({
+  result,
+  onClose,
+  onCards,
+}: {
+  result: ImportResult;
+  onClose: () => void;
+  onCards: () => void;
+}) {
+  const { statement, updatedSubscriptions, alerts } = result;
+  const facts: [string, number][] = [
+    ['Card payments read', statement.charges],
+    ['Shops and services', statement.merchants],
+    ['Payments we already had', statement.duplicates],
+    ['Subscriptions updated', updatedSubscriptions.length],
+  ];
   return (
-    <View style={[styles.row, styles.between]}>
-      <AppText variant="body" color="textMuted">
-        {label}
-      </AppText>
-      <AppText variant="bodyStrong" tabular>
-        {value}
-      </AppText>
-    </View>
+    <Screen
+      leading="close"
+      footer={<Button label="Done" onPress={onClose} />}
+    >
+      <PageTitle
+        title="Nothing new to add"
+        body={`Everything that repeats in this statement is already on your list. ${
+          statement.bank
+        }, ${formatDay(statement.periodStart)} to ${formatDay(
+          statement.periodEnd,
+        )}.`}
+      />
+      <ScanAlerts alerts={alerts} />
+      <List>
+        {facts
+          .filter(([, count]) => count > 0)
+          .map(([label, count]) => (
+            <ListRow key={label} title={label} amount={String(count)} />
+          ))}
+      </List>
+      <LinkText label="See everyone who has your card" onPress={onCards} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  between: { justifyContent: 'space-between' },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  reading: { flex: 1, justifyContent: 'center' },
 });

@@ -6,6 +6,7 @@ import { CADENCE_DAYS, chargesFromParsed, detectSubscriptions, type Charge, type
 import { reward, type XpType } from '../gamification/gamification.service.js';
 import { CATALOG_BY_SLUG } from '../merchants/catalog.js';
 import { merchantIdsBySlug } from '../merchants/seed.js';
+import { alertForPlan } from '../alerts/alerts.service.js';
 import { assertWithinPlan } from '../users/users.service.js';
 import { parseStatementFile } from './parse.js';
 
@@ -82,7 +83,7 @@ export async function importStatement({ user, buffer, filename, mimetype, passwo
     statement: {
       id: statement.id,
       bank: parsed.bank,
-      card: { id: card.id, nickname: card.nickname },
+      card: { id: card.id, nickname: card.nickname, currency: card.currency },
       periodStart: parsed.periodStart,
       periodEnd: parsed.periodEnd,
       charges: charges.length,
@@ -91,7 +92,7 @@ export async function importStatement({ user, buffer, filename, mimetype, passwo
     },
     candidates: candidates.map((c) => serializeCandidate(c, card.currency)),
     updatedSubscriptions: reconciled.updated,
-    alerts: reconciled.alerts,
+    alerts: reconciled.alerts.map((a) => alertForPlan(a, user.plan)),
     rewards,
   };
 }

@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/lib/prisma.js';
 import { api, createUser, csv, resetDb } from './helpers.js';
 
 beforeEach(resetDb);
+afterEach(() => vi.useRealTimers());
 
 const AUG_TO_OCT = csv([
   ['2026-08-02', 'Spotify P1 Stockholm Swe', -467.47],
@@ -26,6 +27,7 @@ describe('statement import', () => {
     const res = await upload(auth, AUG_TO_OCT).expect(201);
 
     expect(res.body.statement).toMatchObject({ charges: 7, duplicates: 0, periodStart: '2026-08-02', periodEnd: '2026-10-20' });
+    expect(res.body.statement.card.currency).toBe('PKR');
     const stored = await prisma.transaction.findMany({ where: { card: { userId: user.id } } });
     expect(stored.some((t) => /Person/.test(t.rawDescription))).toBe(false);
 
@@ -59,6 +61,18 @@ describe('statement import', () => {
     expect(pending.body.candidates).toEqual([]);
   });
 
+  it('counts a charge this month as paid after the service is cancelled', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-28T09:00:00Z') });
+    const { auth } = await createUser();
+    const { body } = await upload(auth, csv([['2026-08-03', 'Netflix.com', -1100], ['2026-09-03', 'Netflix.com', -1100], ['2026-10-03', 'Netflix.com', -1100]])).expect(201);
+    const review = await api().post('/candidates/review').set(auth).send({ decisions: [{ id: body.candidates[0].id, accept: true }] }).expect(200);
+    const month = async () => (await api().get('/dashboard').set(auth).expect(200)).body;
+    expect(await month()).toMatchObject({ paidThisMonth: 1100, remainingThisMonth: 0 });
+
+    await api().post(`/subscriptions/${review.body.subscriptions[0].id}/status`).set(auth).send({ status: 'CANCELLED' }).expect(200);
+    expect(await month()).toMatchObject({ paidThisMonth: 1100, remainingThisMonth: 0, monthlyAverage: 0, savedMonthly: 1100 });
+  });
+
   it('keeps two identical charges on the same day', async () => {
     const { user, auth } = await createUser();
     const res = await upload(
@@ -72,11 +86,14 @@ describe('statement import', () => {
     expect(await prisma.transaction.count({ where: { card: { userId: user.id } } })).toBe(2);
   });
 
-  it('allows one scan on the free plan', async () => {
-    const { auth } = await createUser();
+  it('allows one scan a month on the free plan', async () => {
+    const { user, auth } = await createUser();
     await upload(auth, AUG_TO_OCT).expect(201);
     const second = await upload(auth, AUG_TO_OCT).expect(402);
     expect(second.body.code).toBe('PLAN_LIMIT');
+
+    await prisma.statement.updateMany({ where: { card: { userId: user.id } }, data: { importedAt: new Date(Date.now() - 32 * 86_400_000) } });
+    await upload(auth, AUG_TO_OCT).expect(201);
   });
 
   it('skips charges already imported from an overlapping statement', async () => {
@@ -120,8 +137,23 @@ describe('statement import', () => {
     expect(later.body.rewards.newBadges.map((b: { id: string }) => b.id)).toContain('verified');
   });
 
+  it('shows the free plan three merchants and how many are hidden', async () => {
+    const { user, auth } = await createUser();
+    await upload(auth, AUG_TO_OCT).expect(201);
+    const res = await api().get('/cards/exposure').set(auth).expect(200);
+    expect(res.body.merchants).toHaveLength(3);
+    expect(res.body.hiddenCount).toBe(1);
+
+    await api().post('/billing/ad-reward').set(auth).expect(204);
+    const unlocked = await api().get('/cards/exposure').set(auth).expect(200);
+    expect(unlocked.body).toMatchObject({ hiddenCount: 0, merchants: { length: 4 } });
+
+    await prisma.user.update({ where: { id: user.id }, data: { merchantsUnlockedUntil: new Date(Date.now() - 1000) } });
+    expect((await api().get('/cards/exposure').set(auth).expect(200)).body.hiddenCount).toBe(1);
+  });
+
   it('lists every merchant that has charged the card', async () => {
-    const { auth } = await createUser();
+    const { auth } = await createUser('pro@example.com', 'PRO');
     await upload(auth, AUG_TO_OCT).expect(201);
     const res = await api().get('/cards/exposure').set(auth).expect(200);
     const names = res.body.merchants.map((m: { name: string }) => m.name).sort();

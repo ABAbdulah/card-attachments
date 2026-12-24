@@ -45,9 +45,9 @@ export function Input({
           styles.field,
           {
             borderColor,
-            borderRadius: radius.md,
+            borderRadius: radius.lg,
             backgroundColor: colors.surface,
-            paddingHorizontal: spacing.md,
+            paddingHorizontal: 14,
             gap: spacing.sm,
           },
         ]}
@@ -56,7 +56,7 @@ export function Input({
         <TextInput
           ref={ref}
           placeholderTextColor={colors.textMuted}
-          selectionColor={colors.primary}
+          selectionColor={colors.link}
           accessibilityLabel={label}
           maxFontSizeMultiplier={2}
           {...rest}

@@ -7,29 +7,72 @@ import { prisma } from '../../lib/prisma.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { HttpError } from '../../middleware/error.js';
 import { serializeUser } from '../users/users.service.js';
+import { syncPlan } from './billing.service.js';
 
 export const billingRouter = Router();
 
-/** RevenueCat events that grant or remove Pro. The app sets RevenueCat's app_user_id to our user id. */
-const GRANTS = new Set(['INITIAL_PURCHASE', 'RENEWAL', 'UNCANCELLATION', 'NON_RENEWING_PURCHASE', 'PRODUCT_CHANGE']);
-const REVOKES = new Set(['EXPIRATION']);
+const ids = z.array(z.string()).nullish();
+const webhookSchema = z.object({
+  event: z
+    .object({
+      type: z.string(),
+      app_user_id: z.string().nullish(),
+      original_app_user_id: z.string().nullish(),
+      aliases: ids,
+      transferred_from: ids,
+      transferred_to: ids,
+    })
+    .passthrough(),
+});
 
+/**
+ * RevenueCat calls this whenever a purchase changes. The app sets RevenueCat's
+ * app_user_id to our user id. A failed check answers with an error so RevenueCat retries.
+ */
 billingRouter.post(
   '/revenuecat',
   route(async (req, res) => {
     if (!env.REVENUECAT_WEBHOOK_SECRET || req.headers.authorization !== env.REVENUECAT_WEBHOOK_SECRET) {
       throw new HttpError(401, 'Unauthorized', 'UNAUTHENTICATED');
     }
-    const { event } = z
-      .object({ event: z.object({ type: z.string(), app_user_id: z.string() }).passthrough() })
-      .parse(req.body);
+    const { event } = webhookSchema.parse(req.body);
+    const mentioned = [
+      event.app_user_id,
+      event.original_app_user_id,
+      ...(event.aliases ?? []),
+      ...(event.transferred_from ?? []),
+      ...(event.transferred_to ?? []),
+    ].filter((id) => z.uuid().safeParse(id).success) as string[];
 
-    const plan = GRANTS.has(event.type) ? 'PRO' : REVOKES.has(event.type) ? 'FREE' : undefined;
-    if (plan) {
-      const result = await prisma.user.updateMany({ where: { id: event.app_user_id }, data: { plan } });
-      logger.info({ type: event.type, matched: result.count }, 'RevenueCat event applied');
-    }
+    const users = await prisma.user.findMany({ where: { id: { in: mentioned } }, select: { id: true } });
+    for (const { id } of users) await syncPlan(id);
+    logger.info({ type: event.type, matched: users.length }, 'RevenueCat event applied');
     res.json({ ok: true });
+  }),
+);
+
+/** The app calls this right after a purchase or restore, so Pro turns on without waiting for the webhook. */
+billingRouter.post(
+  '/sync',
+  requireAuth,
+  route(async (req, res) => {
+    res.json({ user: serializeUser(await syncPlan(userId(req))) });
+  }),
+);
+
+const UNLOCK_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The app calls this after the user watched a reward video. It trusts the app: the
+ * reward costs us nothing to give. Do not reuse it for rewards that do (such as scans
+ * read by AI) without AdMob's server-side verification.
+ */
+billingRouter.post(
+  '/ad-reward',
+  requireAuth,
+  route(async (req, res) => {
+    await prisma.user.update({ where: { id: userId(req) }, data: { merchantsUnlockedUntil: new Date(Date.now() + UNLOCK_MS) } });
+    res.status(204).end();
   }),
 );
 
@@ -46,5 +89,5 @@ billingRouter.post(
 );
 
 billingRouter.get('/config', (_req, res) => {
-  res.json({ purchasesEnabled: false, devPlanSwitch: env.ALLOW_DEV_UPGRADE });
+  res.json({ purchasesEnabled: Boolean(env.REVENUECAT_API_KEY), devPlanSwitch: env.ALLOW_DEV_UPGRADE });
 });

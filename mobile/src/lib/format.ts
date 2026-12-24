@@ -1,7 +1,10 @@
 export type Cadence = 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
+/** Keeps "Rs" and its number on the same line. */
+const NBSP = '\u00a0';
+
 const SYMBOLS: Record<string, string> = {
-  PKR: 'Rs ',
+  PKR: `Rs${NBSP}`,
   USD: '$',
   EUR: '€',
   GBP: '£',
@@ -23,11 +26,9 @@ export function formatMoney(
   const abs = Math.abs(amount);
   const whole = !options.exact && (abs >= 1000 || Number.isInteger(abs));
   const digits = whole ? 0 : 2;
-  const number = abs.toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-  const symbol = SYMBOLS[currency] ?? `${currency} `;
+  // Not toLocaleString: it takes about 5 ms a call on Android, and a screen shows dozens of prices.
+  const number = abs.toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const symbol = SYMBOLS[currency] ?? `${currency}${NBSP}`;
   return `${amount < 0 ? '-' : ''}${symbol}${number}`;
 }
 
@@ -45,6 +46,14 @@ export const CADENCE_SHORT: Record<Cadence, string> = {
   YEARLY: '/yr',
 };
 
+/** Follows a price: "Rs 1,100 a month". */
+export const CADENCE_EACH: Record<Cadence, string> = {
+  WEEKLY: 'a week',
+  MONTHLY: 'a month',
+  QUARTERLY: 'every 3 months',
+  YEARLY: 'a year',
+};
+
 const MONTHS = [
   'Jan',
   'Feb',
@@ -60,7 +69,61 @@ const MONTHS = [
   'Dec',
 ];
 
-/** "8 Dec", or "8 Dec 2025" when not in the current year. */
+const LONG_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+/** Sunday is 0. */
+export function weekdayIndex(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d).getDay();
+}
+
+/** "Fri" */
+export const weekdayShort = (iso: string) =>
+  WEEKDAYS[weekdayIndex(iso)]!.slice(0, 3);
+
+/** "Friday 25 December" */
+export function formatLongDay(iso: string): string {
+  return `${WEEKDAYS[weekdayIndex(iso)]} ${Number(iso.slice(8, 10))} ${
+    LONG_MONTHS[Number(iso.slice(5, 7)) - 1]
+  }`;
+}
+
+/** "December" for "2026-12", or "June 2028" when the month alone could mean another year. */
+export function monthName(month: string, now = new Date()): string {
+  const name = LONG_MONTHS[Number(month.slice(5, 7)) - 1]!;
+  const year = Number(month.slice(0, 4));
+  const away =
+    (year - now.getFullYear()) * 12 +
+    Number(month.slice(5, 7)) -
+    (now.getMonth() + 1);
+  return Math.abs(away) < 6 || year === now.getFullYear()
+    ? name
+    : `${name} ${year}`;
+}
+
+/** "8 Dec", or "8 Dec 2025" when the month alone could mean another year. */
 export function formatDay(iso: string, now = new Date()): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number) as [
     number,
@@ -68,7 +131,22 @@ export function formatDay(iso: string, now = new Date()): string {
     number,
   ];
   const label = `${d} ${MONTHS[m - 1]}`;
-  return y === now.getFullYear() ? label : `${label} ${y}`;
+  const near = Math.abs(daysUntil(iso.slice(0, 10), now)) < 180;
+  return near || y === now.getFullYear() ? label : `${label} ${y}`;
+}
+
+/**
+ * Dates and amounts inside a sentence from the server, written like the rest of
+ * the app: "PKR 1400 on 2026-12-09" becomes "Rs 1,400 on 9 Dec".
+ */
+export function readable(text: string, now = new Date()): string {
+  return text
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, day => formatDay(day, now))
+    .replace(/\b([A-Z]{3}) (\d[\d,]*(?:\.\d+)?)/g, (all, code, amount) =>
+      SYMBOLS[code]
+        ? formatMoney(Number(amount.replace(/,/g, '')), code)
+        : all,
+    );
 }
 
 export function todayIso(now = new Date()): string {

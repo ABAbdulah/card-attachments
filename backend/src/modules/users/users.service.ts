@@ -2,6 +2,7 @@ import type { User } from '../../generated/prisma/client.js';
 import { prisma } from '../../lib/prisma.js';
 import { HttpError } from '../../middleware/error.js';
 
+/** Statements are counted per calendar month (UTC). */
 export const FREE_LIMITS = { statements: 1, manualSubscriptions: 5 } as const;
 
 export function serializeUser(user: User) {
@@ -24,8 +25,10 @@ export async function getUserOrThrow(userId: string): Promise<User> {
 }
 
 export async function usage(userId: string) {
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const [statements, manualSubscriptions] = await Promise.all([
-    prisma.statement.count({ where: { card: { userId } } }),
+    prisma.statement.count({ where: { card: { userId }, importedAt: { gte: monthStart } } }),
     prisma.subscription.count({ where: { userId, source: 'MANUAL', status: 'ACTIVE' } }),
   ]);
   return { statements, manualSubscriptions };
@@ -37,7 +40,7 @@ export async function assertWithinPlan(user: User, kind: keyof typeof FREE_LIMIT
   if (used >= FREE_LIMITS[kind]) {
     const message =
       kind === 'statements'
-        ? 'The free plan includes one statement scan. Upgrade to Pro for unlimited scans.'
+        ? 'The free plan includes one statement scan a month. Upgrade to Pro for unlimited scans.'
         : `The free plan tracks up to ${FREE_LIMITS.manualSubscriptions} subscriptions you add yourself. Upgrade to Pro for unlimited.`;
     throw new HttpError(402, message, 'PLAN_LIMIT');
   }

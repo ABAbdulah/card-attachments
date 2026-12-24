@@ -26,7 +26,7 @@ export function Surface({
   const { colors, radius, spacing } = useTheme();
   const base: ViewStyle = {
     backgroundColor: raised ? colors.surfaceRaised : colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: padded ? spacing.lg : 0,

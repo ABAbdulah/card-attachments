@@ -1,86 +1,143 @@
-import { View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { initials } from '../lib/format';
+import { Image, StyleSheet, View } from 'react-native';
+import {
+  BookOpen,
+  Briefcase,
+  Clapperboard,
+  Cloud,
+  Code,
+  CreditCard,
+  Gamepad2,
+  GraduationCap,
+  HeartPulse,
+  Music,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Users,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useTheme } from '../theme';
-import { brandMarks } from './brandMarks';
-import { AppText } from './AppText';
+import { logos } from './logos';
 
 type Props = {
   name: string;
+  /** Catalog slug, when the merchant is known. Picks the logo before the name does. */
+  slug?: string | null;
+  /** Catalog category. Picks the icon shown when there is no logo. */
+  category?: string | null;
   color?: string | null;
   size?: number;
   muted?: boolean;
 };
 
-const BRAND_MATCHES: [string, string][] = [
-  ['netflix', 'netflix'], ['spotify', 'spotify'], ['youtube', 'youtube'],
-  ['googledrive', 'googledrive'], ['googleplay', 'googleplay'], ['google', 'google'],
-  ['applemusic', 'applemusic'], ['appletv', 'appletv'], ['apple', 'apple'], ['icloud', 'apple'],
-  ['anthropic', 'anthropic'], ['claude', 'anthropic'], ['notion', 'notion'],
-  ['github', 'github'], ['vercel', 'vercel'], ['zoom', 'zoom'], ['dropbox', 'dropbox'], ['chatgpt', 'openai'], ['openai', 'openai'],
-  ['adobe', 'adobe'], ['canva', 'canva'], ['amazonprime', 'amazonprime'], ['primevideo', 'primevideo'],
-  ['microsoft', 'microsoft'], ['linkedin', 'linkedin'],
-  ['discord', 'discord'], ['instagram', 'instagram'],
-  ['facebook', 'facebook'], ['tiktok', 'tiktok'], ['twitch', 'twitch'],
-  ['figma', 'figma'], ['steam', 'steam'], ['playstation', 'playstation'],
-  ['squarespace', 'squarespace'], ['grammarly', 'grammarly'], ['nordvpn', 'nordvpn'],
-  ['protonmail', 'protonmail'], ['coursera', 'coursera'], ['duolingo', 'duolingo'],
-  ['stripe', 'stripe'], ['paypal', 'paypal'], ['hbo', 'hbo'], ['max', 'max'],
-  ['medium', 'medium'],
-];
+/** Brand words that differ from a logo's slug. Every slug, without dashes, is matched too. */
+const EXTRA_ALIASES: Record<string, string> = {
+  anthropic: 'claude',
+  openai: 'openai-api',
+  x: 'grok',
+  xpremium: 'grok',
+  twitter: 'grok',
+  codeium: 'windsurf',
+  youtube: 'youtube-premium',
+  google: 'google-workspace',
+  gsuite: 'google-workspace',
+  disney: 'disney-plus',
+  amazonprime: 'prime-video',
+  hbo: 'hbo-max',
+  max: 'hbo-max',
+  osn: 'osn-plus',
+  microsoft: 'microsoft-365',
+  playstation: 'playstation-plus',
+  amazonwebservices: 'aws',
+  kindle: 'kindle-unlimited',
+  everand: 'scribd',
+  paramount: 'paramount-plus',
+};
 
-function brandFor(name: string) {
-  const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (key === 'x' || key.startsWith('xpremium')) return brandMarks.x;
-  if (key.includes('googleone')) return brandMarks.google;
-  if (key.includes('amazon')) return brandMarks.amazonprime;
-  const slug = BRAND_MATCHES.find(([part]) => key.includes(part))?.[1];
-  return slug ? brandMarks[slug] : undefined;
+// Longest first, so "Apple Music" finds apple-music before apple.
+const ALIASES: [string, string][] = [
+  ...Object.keys(logos).map((slug): [string, string] => [slug.replace(/-/g, ''), slug]),
+  ...Object.entries(EXTRA_ALIASES),
+].sort((a, b) => b[0].length - a[0].length);
+
+function matches(key: string, alias: string): boolean {
+  // Short brand words match only at the start, so "Xero" is not X and "Blender" is not Render.
+  if (alias.length >= 7) return key.includes(alias);
+  if (alias.length >= 3) return key.startsWith(alias);
+  return key === alias;
 }
 
-/** Uses a bundled Simple Icon where available and coloured initials as the offline fallback. */
-export function MerchantAvatar({ name, color, size = 44, muted }: Props) {
-  const { colors, fonts } = useTheme();
-  const brand = muted ? undefined : brandFor(name);
-  const bg = muted ? colors.surfaceRaised : color ?? brand?.color ?? colors.surfaceRaised;
-  const fg = muted ? colors.textMuted : brand || color ? readableOn(bg) : colors.secondary;
-  const logoSize = size * 0.56;
+function logoFor(slug: string | null | undefined, name: string): number | undefined {
+  if (slug && logos[slug]) return logos[slug];
+  const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const found = ALIASES.find(([alias]) => matches(key, alias));
+  return found ? logos[found[1]] : undefined;
+}
+
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  'AI tools': Sparkles,
+  Music,
+  Video: Clapperboard,
+  'Developer & hosting': Code,
+  Productivity: Briefcase,
+  'Cloud storage': Cloud,
+  Learning: GraduationCap,
+  Gaming: Gamepad2,
+  'Social & dating': Users,
+  'Security & VPN': ShieldCheck,
+  'Health & fitness': HeartPulse,
+  Reading: BookOpen,
+  'Shopping & services': ShoppingBag,
+};
+
+/** Shows the merchant's bundled logo, or an icon for its category (a card when unknown). */
+export function MerchantAvatar({ name, slug, category, color, size = 44, muted }: Props) {
+  const { colors } = useTheme();
+  const logo = logoFor(slug, name);
+  const radius = size / 3;
+  const frame = {
+    width: size,
+    height: size,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  };
+
+  if (logo) {
+    return (
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[frame, styles.logo, muted && styles.muted]}
+      >
+        <Image source={logo} style={{ width: size, height: size }} resizeMode="cover" />
+      </View>
+    );
+  }
+
+  const Icon = (category && CATEGORY_ICONS[category]) || CreditCard;
+  const bg = muted || !color ? colors.surfaceRaised : color;
+  const fg = muted ? colors.textMuted : color ? readableOn(color) : colors.secondary;
 
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 3,
-        backgroundColor: bg,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
-      }}
+      style={[frame, { backgroundColor: bg }]}
     >
-      {brand ? (
-        <Svg width={logoSize} height={logoSize} viewBox="0 0 24 24">
-          {brand.paths.map((d, i) => <Path key={i} d={d} fill={fg} />)}
-        </Svg>
-      ) : (
-        <AppText
-          style={{
-            color: fg,
-            fontFamily: fonts.bold,
-            fontWeight: '700',
-            fontSize: size * 0.36,
-            lineHeight: size * 0.46,
-          }}
-        >
-          {initials(name)}
-        </AppText>
-      )}
+      <Icon size={size * 0.48} color={fg} strokeWidth={2} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // Logos are opaque squares; white shows only while one loads.
+  logo: { backgroundColor: '#FFFFFF' },
+  muted: { opacity: 0.45 },
+});
 
 function readableOn(hex: string): string {
   const value = hex.replace('#', '');

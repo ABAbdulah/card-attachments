@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { api, errorMessage } from '../../api/client';
 import type { Session, User } from '../../api/types';
 import { AppText } from '../../components/AppText';
-import { Button } from '../../components/Button';
-import { Screen } from '../../components/Screen';
+import { LinkText } from '../../components/List';
+import { PageTitle, Screen } from '../../components/Screen';
 import { haptics } from '../../lib/haptics';
 import type { AuthScreenProps } from '../../navigation/types';
 import { useSession } from '../../store/session';
@@ -14,9 +14,9 @@ import { useTheme } from '../../theme';
 const LENGTH = 6;
 const RESEND_SECONDS = 30;
 
-export function CodeScreen({ route }: AuthScreenProps<'Code'>) {
+export function CodeScreen({ route, navigation }: AuthScreenProps<'Code'>) {
   const { email, devCode: initialDevCode } = route.params;
-  const { colors, radius, spacing, fonts } = useTheme();
+  const { colors, radius, spacing } = useTheme();
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState(initialDevCode);
   const [wait, setWait] = useState(RESEND_SECONDS);
@@ -66,19 +66,19 @@ export function CodeScreen({ route }: AuthScreenProps<'Code'>) {
   };
 
   return (
-    <Screen
-      leading="back"
-      title="Check your email"
-      subtitle={`Enter the code we sent to ${email}.`}
-      footer={
-        <Button
-          label="Continue"
-          onPress={() => verify.mutate(code)}
-          loading={verify.isPending}
-          disabled={code.length < LENGTH}
+    <Screen leading="back">
+      <View style={{ gap: spacing.sm }}>
+        <PageTitle
+          title="Check your email"
+          body={
+            <>
+              We sent a 6-digit code to{'\n'}
+              <AppText variant="bodyStrong">{email}</AppText>
+            </>
+          }
         />
-      }
-    >
+        <LinkText label="Wrong address?" onPress={navigation.goBack} />
+      </View>
       <Pressable onPress={() => input.current?.focus()} accessible={false}>
         <View style={[styles.boxes, { gap: spacing.sm }]}>
           {Array.from({ length: LENGTH }, (_, i) => {
@@ -99,15 +99,7 @@ export function CodeScreen({ route }: AuthScreenProps<'Code'>) {
                   },
                 ]}
               >
-                <AppText
-                  style={{
-                    fontFamily: fonts.semibold,
-                    fontWeight: '600',
-                    fontSize: 24,
-                    lineHeight: 30,
-                  }}
-                  tabular
-                >
+                <AppText variant="title" tabular>
                   {code[i] ?? ''}
                 </AppText>
               </View>
@@ -133,14 +125,30 @@ export function CodeScreen({ route }: AuthScreenProps<'Code'>) {
         </AppText>
       ) : null}
 
-      <Button
-        label={wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
-        variant="ghost"
-        compact
-        disabled={wait > 0}
-        loading={resend.isPending}
-        onPress={() => resend.mutate()}
-      />
+      <View style={{ gap: spacing.sm }}>
+        <AppText variant="body" color="textMuted">
+          {verify.isPending
+            ? 'Signing you in…'
+            : 'It signs you in as soon as you type the last digit.'}
+        </AppText>
+        {wait > 0 ? (
+          <AppText variant="body" color="textMuted" tabular>
+            New code in {wait} s
+          </AppText>
+        ) : (
+          <LinkText
+            label={resend.isPending ? 'Sending…' : 'Send a new code'}
+            onPress={() => {
+              if (!resend.isPending) resend.mutate();
+            }}
+          />
+        )}
+        {resend.error ? (
+          <AppText variant="caption" color="danger" accessibilityRole="alert">
+            {errorMessage(resend.error)}
+          </AppText>
+        ) : null}
+      </View>
 
       {devCode ? (
         <Pressable

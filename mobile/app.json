@@ -1,4 +1,17 @@
 {
   "name": "SubTrack",
-  "displayName": "CardSweep"
+  "displayName": "CardSweep",
+  "react-native-google-mobile-ads": {
+    "android_app_id": "ca-app-pub-3940256099942544~3347511713",
+    "ios_app_id": "ca-app-pub-3940256099942544~1458002511",
+    "delay_app_measurement_init": true
+  },
+  "adUnits": {
+    "androidBanner": "ca-app-pub-3940256099942544/9214589741",
+    "androidInterstitial": "ca-app-pub-3940256099942544/1033173712",
+    "androidRewarded": "ca-app-pub-3940256099942544/5224354917"
+  },
+  "revenueCat": {
+    "androidPublicKey": "goog_tUVUYPsrNfXghCIVDYAwqMQuakp"
+  }
 }

@@ -9,7 +9,7 @@ CardSweep helps you find and manage the subscriptions charged to your bank card.
 - We never ask for your bank login, card number or bank password.
 - When you upload a statement, we read it in memory and delete the file straight away. We never store the file.
 - We keep only your card payments (date, merchant name, amount). Transfers, balances and other people's names are thrown away.
-- We do not sell your data or use it for advertising.
+- The free version shows ads from Google AdMob. We never give AdMob your statements, payments, subscriptions or email address. CardSweep Pro has no ads.
 - You can export or permanently delete everything from Settings at any time.
 
 ## What we collect
@@ -22,7 +22,9 @@ CardSweep helps you find and manage the subscriptions charged to your bank card.
 
 **Subscriptions and progress.** The subscriptions you confirm or add, their prices and renewal dates, which ones you cancelled, and your in-app progress (XP, level, streak and badges).
 
-**Device information.** If you allow notifications, reminders are scheduled on your phone. We do not collect your contacts, photos, location or files other than the statement you choose.
+**Device information.** If you allow notifications, reminders are scheduled on your phone. We do not collect your contacts, photos or files other than the statement you choose.
+
+**Ads (free version only).** Google AdMob, which shows the ads, collects your device's advertising ID, IP address (which can give an approximate location), device information and how you interact with ads. Google uses this to show and measure ads and to prevent fraud. See [how Google uses data from apps that use its services](https://policies.google.com/technologies/partner-sites).
 
 ## How statements are read
 
@@ -40,7 +42,7 @@ CardSweep helps you find and manage the subscriptions charged to your bank card.
 - To run your progress features (XP, streaks and badges).
 - To keep the service secure and fix problems.
 
-We process this data to provide the service you asked for. We do not use it for advertising, and we do not sell or rent it.
+We process this data to provide the service you asked for. We do not use your statements, payments or subscriptions for advertising, and we do not sell or rent them.
 
 ## Who we share it with
 
@@ -52,6 +54,7 @@ Only the service providers we need to run CardSweep, each limited to their job:
 | Resend | Sends sign-in emails | Your email address and the code |
 | Anthropic | Reads statements from unsupported banks (when used) | Statement text with personal details removed |
 | RevenueCat, Apple, Google | Process purchases (when you buy Pro) | Your account ID and purchase details |
+| Google AdMob | Shows ads in the free version | Advertising ID, IP address, device information and ad interactions. Never your financial data |
 | open.er-api.com | Exchange rates | Nothing about you |
 
 We will disclose data if the law requires it, and we will tell you when we are allowed to.
@@ -66,6 +69,7 @@ We keep your data while your account exists. When you delete your account in Set
 - **Delete:** Settings → Delete my account permanently deletes your account and data.
 - **Correct:** you can edit or remove any subscription in the app.
 - **Remove a statement:** Cards → Statements scanned → remove deletes the payments that statement added.
+- **Ads:** reset or delete your advertising ID in your phone's Google settings. Where the law requires it, we ask for your consent first and you can change it in Settings → Ad privacy choices.
 - **Notifications:** turn reminders off in Settings or in your phone settings.
 
 Depending on where you live, you may have further rights, such as asking what we hold about you or objecting to how it is used. Contact us at [SUPPORT EMAIL] and we will reply within 30 days.

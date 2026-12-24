@@ -37,15 +37,11 @@ export const useUi = create<UiState>(set => ({
 export const toast = (message: string, tone?: Toast['tone']) =>
   useUi.getState().showToast(message, tone);
 
-/** Celebrate only when something was actually earned (XP is never awarded twice for the same action). */
-export function celebrateRewards(
-  title: string,
-  rewards: Rewards | null | undefined,
-  subtitle?: string,
-) {
-  if (!rewards || (rewards.xpGained === 0 && rewards.newBadges.length === 0)) {
-    toast(title, 'success');
-    return;
-  }
-  useUi.getState().celebrate({ title, subtitle, rewards });
+/**
+ * Confirms a finished action in one line. A new badge gets a mention; XP does not,
+ * it only shows on the Savings tab. Full celebrations are kept for cancellations.
+ */
+export function toastDone(message: string, rewards?: Rewards | null) {
+  const badge = rewards?.newBadges[0];
+  toast(badge ? `${message}. New badge: ${badge.name}` : message, 'success');
 }

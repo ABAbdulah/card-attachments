@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { route, userId } from '../../lib/http.js';
-import { round2, todayIso } from '../../lib/money.js';
+import { isoDay, round2, todayIso } from '../../lib/money.js';
 import { prisma } from '../../lib/prisma.js';
 import { getRates } from '../fx/fx.service.js';
 import { levelFor, streakMonths } from '../gamification/gamification.service.js';
@@ -34,7 +34,7 @@ dashboardRouter.get(
     let monthly = 0;
     let savedMonthly = 0;
     const categories = new Map<string, number>();
-    const upcoming: { id: string; name: string; brandColor: string | null; date: string; amount: number; trial: boolean }[] = [];
+    const upcoming: { id: string; name: string; merchantSlug: string | null; category: string | null; brandColor: string | null; date: string; amount: number; trial: boolean }[] = [];
     const trialsEnding: { id: string; name: string; brandColor: string | null; date: string; amount: number }[] = [];
     const in14 = new Date(Date.parse(today) + 14 * 86_400_000).toISOString().slice(0, 10);
 
@@ -42,6 +42,13 @@ dashboardRouter.get(
       const s = serializeSubscription(sub, user.homeCurrency, rates, today);
       if (sub.status === 'CANCELLED') {
         savedMonthly += s.cost.monthly;
+        // It still charged this month if a payment came before the cancellation.
+        if (sub.lastChargedAt && sub.cancelledAt) {
+          const cancelDay = isoDay(sub.cancelledAt);
+          const before = renewalsBetween(isoDay(sub.lastChargedAt), sub.cadence, monthStart, monthEnd).filter((d) => d < cancelDay);
+          dueThisMonth += before.length * s.cost.perCharge;
+          paidThisMonth += before.length * s.cost.perCharge;
+        }
         continue;
       }
       monthly += s.cost.monthly;
@@ -57,7 +64,7 @@ dashboardRouter.get(
         if (date < today) paidThisMonth += s.cost.perCharge;
       }
       if (s.nextRenewal && s.nextRenewal <= in30) {
-        upcoming.push({ id: s.id, name: s.name, brandColor: s.brandColor, date: s.nextRenewal, amount: s.cost.perCharge, trial: s.trialEndsAt === s.nextRenewal });
+        upcoming.push({ id: s.id, name: s.name, merchantSlug: s.merchantSlug, category: s.category, brandColor: s.brandColor, date: s.nextRenewal, amount: s.cost.perCharge, trial: s.trialEndsAt === s.nextRenewal });
       }
       if (s.trialEndsAt && s.trialEndsAt <= in14) {
         trialsEnding.push({ id: s.id, name: s.name, brandColor: s.brandColor, date: s.trialEndsAt, amount: s.cost.perCharge });

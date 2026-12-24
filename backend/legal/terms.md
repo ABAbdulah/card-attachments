@@ -32,6 +32,10 @@ Some features need CardSweep Pro, bought through the App Store or Google Play. P
 
 Your data stays yours. Our privacy policy explains how we handle it. You can export or delete it at any time from Settings.
 
+## Brand names and logos
+
+The names and logos of the services in your list are trademarks of their owners. CardSweep shows them only so you can recognise which service you pay for. CardSweep is not affiliated with, sponsored by or endorsed by any of them.
+
 ## Availability and changes
 
 We work to keep CardSweep running but cannot promise it will always be available or error-free. We may change or stop features. If we make changes that significantly affect you, we will tell you in the app first.

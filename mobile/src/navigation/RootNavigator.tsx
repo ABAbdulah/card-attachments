@@ -1,13 +1,26 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import {
+  BottomTabBar,
+  type BottomTabBarProps,
+  createBottomTabNavigator,
+} from '@react-navigation/bottom-tabs';
 import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
+  useNavigation,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { CreditCard, House, Repeat, Trophy } from 'lucide-react-native';
-import { ActivityIndicator, View } from 'react-native';
-import { useMe } from '../api/queries';
+import {
+  CreditCard,
+  House,
+  PiggyBank,
+  Repeat,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
+import { useMe, useSubscriptions } from '../api/queries';
+import { AdBanner } from '../components/AdBanner';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { errorMessage } from '../api/client';
@@ -26,9 +39,14 @@ import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { AddSubscriptionScreen } from '../features/subscriptions/AddSubscriptionScreen';
 import { SubscriptionDetailScreen } from '../features/subscriptions/SubscriptionDetailScreen';
 import { SubscriptionsScreen } from '../features/subscriptions/SubscriptionsScreen';
+import {
+  onReminderTap,
+  syncReminders,
+  takeTappedReminder,
+} from '../lib/reminders';
 import { useSession } from '../store/session';
 import { useTheme } from '../theme';
-import { fonts, iconSize } from '../theme/tokens';
+import { fonts } from '../theme/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
   AppStackParamList,
@@ -40,37 +58,78 @@ const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const AppStack = createNativeStackNavigator<AppStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-type IconProps = { color: string };
-const HomeIcon = ({ color }: IconProps) => (
-  <House color={color} size={iconSize.md} />
+type IconProps = { color: string; focused: boolean };
+
+/** The current tab sits on a purple pill, so it does not depend on a colour change alone. */
+function TabIcon({ icon: Icon, color, focused }: IconProps & { icon: LucideIcon }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[styles.pill, focused && { backgroundColor: colors.primary }]}
+    >
+      <Icon color={focused ? colors.onPrimary : color} size={22} />
+    </View>
+  );
+}
+const HomeIcon = (p: IconProps) => <TabIcon icon={House} {...p} />;
+const SubscriptionsIcon = (p: IconProps) => <TabIcon icon={Repeat} {...p} />;
+const CardsIcon = (p: IconProps) => <TabIcon icon={CreditCard} {...p} />;
+const SavingsIcon = (p: IconProps) => <TabIcon icon={PiggyBank} {...p} />;
+
+const renderTabBar = (props: BottomTabBarProps) => (
+  <View>
+    <AdBanner />
+    <BottomTabBar {...props} />
+  </View>
 );
-const SubscriptionsIcon = ({ color }: IconProps) => (
-  <Repeat color={color} size={iconSize.md} />
-);
-const CardsIcon = ({ color }: IconProps) => (
-  <CreditCard color={color} size={iconSize.md} />
-);
-const ProgressIcon = ({ color }: IconProps) => (
-  <Trophy color={color} size={iconSize.md} />
-);
+
+/** Keeps the phone's planned reminders in step with the list, whichever tab is open. */
+function useReminders() {
+  const navigation = useNavigation();
+  const { data } = useSubscriptions();
+
+  useEffect(() => {
+    if (data) syncReminders(data.subscriptions, data.currency);
+  }, [data]);
+
+  useEffect(() => {
+    const open = (id: string) => navigation.navigate('SubscriptionDetail', { id });
+    const openTapped = () =>
+      takeTappedReminder().then(id => {
+        if (id) open(id);
+      });
+    openTapped();
+    const stopTaps = onReminderTap(open);
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') openTapped();
+    });
+    return () => {
+      stopTaps();
+      appState.remove();
+    };
+  }, [navigation]);
+}
 
 function Tabs() {
   const { colors } = useTheme();
+  useReminders();
   const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
+      tabBar={renderTabBar}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontWeight: '500', fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11.5 },
+        tabBarIconStyle: styles.tabIcon,
         tabBarStyle: {
           backgroundColor: colors.surface,
           opacity: 1,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 56 + insets.bottom,
-          paddingTop: 4,
+          height: 66 + insets.bottom,
+          paddingTop: 6,
           paddingBottom: insets.bottom,
         },
       }}
@@ -93,7 +152,7 @@ function Tabs() {
       <Tab.Screen
         name="Progress"
         component={ProgressScreen}
-        options={{ tabBarIcon: ProgressIcon }}
+        options={{ tabBarIcon: SavingsIcon, title: 'Savings' }}
       />
     </Tab.Navigator>
   );
@@ -238,3 +297,14 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  tabIcon: { width: 60, height: 32 },
+  pill: {
+    width: 58,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

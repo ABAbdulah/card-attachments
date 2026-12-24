@@ -1,4 +1,9 @@
-import { ColorTokens, darkColors, lightColors } from '../src/theme/tokens';
+import {
+  ColorTokens,
+  darkColors,
+  lightColors,
+  motion,
+} from '../src/theme/tokens';
 
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map(i => {
@@ -21,6 +26,7 @@ describe.each([
   const onSurfaces = [
     'text',
     'textMuted',
+    'link',
     'success',
     'reward',
     'danger',
@@ -42,6 +48,12 @@ describe.each([
     for (const surface of [c.surfaceRaised, c.surfaceTint]) {
       expect(contrast(c.text, surface)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(c.textMuted, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.link, surface)).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+it('shared spring settles quickly instead of wobbling', () => {
+  const { damping, stiffness, mass } = motion.spring;
+  expect(damping / (2 * Math.sqrt(stiffness * mass))).toBeGreaterThanOrEqual(0.6);
 });

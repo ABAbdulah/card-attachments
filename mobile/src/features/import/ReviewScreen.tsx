@@ -1,108 +1,119 @@
-import { Check, PartyPopper, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { errorMessage } from '../../api/client';
 import { useCandidates, useReviewCandidates } from '../../api/queries';
 import type { Candidate, Confidence } from '../../api/types';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
-import { Chip } from '../../components/Chip';
+import {
+  CheckBox,
+  LinkText,
+  List,
+  ListRow,
+  Section,
+} from '../../components/List';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
-import { PressableScale } from '../../components/Pressable';
-import { Screen } from '../../components/Screen';
+import { PageTitle, Screen } from '../../components/Screen';
 import { EmptyState, ErrorState, SkeletonList } from '../../components/States';
-import { Surface } from '../../components/Surface';
 import { CADENCE_LABEL, formatDay, formatMoney } from '../../lib/format';
+import { useInterstitial } from '../../lib/fullScreenAds';
 import { haptics } from '../../lib/haptics';
+import { PER_MONTH } from '../../lib/schedule';
 import type { AppScreenProps } from '../../navigation/types';
-import { celebrateRewards, toast } from '../../store/ui';
+import { toast, toastDone } from '../../store/ui';
 import { useTheme } from '../../theme';
+import { ScanAlerts } from './ScanAlerts';
 
-const GROUPS: { confidence: Confidence; title: string; body: string }[] = [
-  {
-    confidence: 'CONFIRMED',
-    title: 'Charged regularly',
-    body: 'Same merchant on a steady cycle.',
-  },
-  {
-    confidence: 'LIKELY',
-    title: 'Probably subscriptions',
-    body: 'Known services or repeating amounts.',
-  },
+const GROUPS: { confidence: Confidence; title: string; note?: string }[] = [
+  { confidence: 'CONFIRMED', title: 'Charged on a steady cycle' },
+  { confidence: 'LIKELY', title: 'Probably subscriptions' },
   {
     confidence: 'CHECK',
-    title: 'Your call',
-    body: 'Could be a one-off, a yearly plan, or already cancelled.',
+    title: 'Not sure, you decide',
+    note: 'They charged once, stopped, or came at odd times.',
   },
 ];
 
+/** True adds it, false drops it, undefined leaves it for later. */
 type Decision = boolean | undefined;
 
-export function ReviewScreen({ navigation }: AppScreenProps<'Review'>) {
+const count = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+export function ReviewScreen({ route, navigation }: AppScreenProps<'Review'>) {
+  const scan = route.params?.scan;
   const { spacing } = useTheme();
   const { data, error, isLoading, refetch } = useCandidates();
   const review = useReviewCandidates();
+  const showAd = useInterstitial();
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
 
-  // Strong matches start ticked; the user still sees and can untick every one.
+  // Strong matches start ticked. The unsure ones wait for the user.
   useEffect(() => {
     if (!data) return;
     setDecisions(prev => {
       const next = { ...prev };
-      for (const c of data.candidates) {
+      for (const c of data.candidates)
         if (!(c.id in next))
           next[c.id] = c.confidence === 'CHECK' ? undefined : true;
-      }
       return next;
     });
   }, [data]);
 
   const candidates = useMemo(() => data?.candidates ?? [], [data]);
-  const decided = Object.entries(decisions).filter(
-    ([, v]) => v !== undefined,
-  ) as [string, boolean][];
-  const keepCount = decided.filter(([, v]) => v).length;
-  const undecided = candidates.length - decided.length;
+  const decide = (id: string, value: Decision) => {
+    haptics.tap();
+    setDecisions(prev => ({ ...prev, [id]: value }));
+  };
 
-  const save = () => {
-    if (decided.length === 0) return;
+  const kept = candidates.filter(c => decisions[c.id] === true);
+  const decided = candidates.filter(c => decisions[c.id] !== undefined);
+  const undecided = candidates.length - decided.length;
+  const sure = candidates.filter(c => c.confidence !== 'CHECK').length;
+
+  const save = () =>
     review.mutate(
-      decided.map(([id, accept]) => ({ id, accept })),
+      decided.map(c => ({ id: c.id, accept: decisions[c.id] === true })),
       {
-        onSuccess: ({ rewards, subscriptions }) => {
+        onSuccess: async ({ rewards, subscriptions }) => {
+          await showAd();
           navigation.goBack();
-          celebrateRewards(
+          toastDone(
             subscriptions.length
               ? `${subscriptions.length} added to your list`
-              : 'Review saved',
+              : 'Saved',
             rewards,
-            undecided > 0 ? `${undecided} left to decide later.` : undefined,
           );
         },
         onError: err => toast(errorMessage(err), 'error'),
       },
     );
-  };
 
   return (
     <Screen
       leading="close"
-      title="Review what we found"
-      subtitle="Confirm the ones you pay for. Nothing is added until you say so."
       footer={
         candidates.length ? (
-          <Button
-            label={
-              keepCount
-                ? `Add ${keepCount} ${
-                    keepCount === 1 ? 'subscription' : 'subscriptions'
-                  }`
-                : 'Save decisions'
-            }
-            onPress={save}
-            loading={review.isPending}
-            disabled={decided.length === 0}
-          />
+          <View style={{ gap: spacing.md }}>
+            <Button
+              label={
+                kept.length
+                  ? `Add ${count(kept.length, 'subscription', 'subscriptions')}`
+                  : 'Save'
+              }
+              onPress={save}
+              loading={review.isPending}
+              disabled={decided.length === 0}
+            />
+            {undecided ? (
+              <AppText variant="caption" color="textMuted" align="center">
+                {undecided === 1
+                  ? 'The one you leave stays on Home until you decide.'
+                  : `The ${undecided} you leave stay on Home until you decide.`}
+              </AppText>
+            ) : null}
+          </View>
         ) : undefined
       }
     >
@@ -112,178 +123,163 @@ export function ReviewScreen({ navigation }: AppScreenProps<'Review'>) {
         <ErrorState error={error} onRetry={refetch} />
       ) : candidates.length === 0 ? (
         <EmptyState
-          icon={PartyPopper}
+          mood="happy"
           title="All reviewed"
-          body="There is nothing waiting for you. Scan another statement any time."
+          body="Nothing is waiting for you. Scan another statement any time."
           action={<Button label="Done" onPress={() => navigation.goBack()} />}
         />
       ) : (
-        GROUPS.map(group => {
-          const items = candidates.filter(
-            c => c.confidence === group.confidence,
-          );
-          if (!items.length) return null;
-          return (
-            <View key={group.confidence} style={{ gap: spacing.sm }}>
-              <View>
-                <AppText variant="heading">{group.title}</AppText>
-                <AppText variant="caption" color="textMuted">
-                  {group.body}
-                </AppText>
-              </View>
-              {items.map(c => (
-                <CandidateCard
-                  key={c.id}
-                  candidate={c}
-                  decision={decisions[c.id]}
-                  onDecide={value => {
-                    haptics.tap();
-                    setDecisions(d => ({
-                      ...d,
-                      [c.id]: d[c.id] === value ? undefined : value,
-                    }));
-                  }}
-                />
-              ))}
-            </View>
-          );
-        })
+        <>
+          <PageTitle
+            title={
+              sure
+                ? `We found ${count(sure, 'subscription', 'subscriptions')}`
+                : `${count(
+                    candidates.length,
+                    'charge needs',
+                    'charges need',
+                  )} your answer`
+            }
+            body={
+              <>
+                <MonthlyTotal kept={kept} charges={scan?.charges} />
+                {sure ? 'Untick any that are wrong.' : 'Tick the ones you pay for.'}
+              </>
+            }
+          />
+          {scan ? <ScanAlerts alerts={scan.alerts} /> : null}
+          {GROUPS.map(({ confidence, title, note }) => {
+            const items = candidates.filter(c => c.confidence === confidence);
+            if (!items.length) return null;
+            return (
+              <Section key={confidence} title={title} note={note}>
+                <List>
+                  {items.map(c => (
+                    <CandidateRow
+                      key={c.id}
+                      candidate={c}
+                      decision={decisions[c.id]}
+                      onDecide={value => decide(c.id, value)}
+                    />
+                  ))}
+                </List>
+              </Section>
+            );
+          })}
+        </>
       )}
     </Screen>
   );
 }
 
-function CandidateCard({
+/** Follows the ticks. Left out when cards in different currencies cannot be added up. */
+function MonthlyTotal({
+  kept,
+  charges,
+}: {
+  kept: Candidate[];
+  charges?: number;
+}) {
+  const currency = kept[0]?.currency;
+  if (!currency || kept.some(c => c.currency !== currency)) return null;
+  const monthly = kept.reduce(
+    (sum, c) => sum + c.lastAmountLocal * PER_MONTH[c.cadence ?? 'MONTHLY'],
+    0,
+  );
+  return (
+    <>
+      About{' '}
+      <AppText variant="bodyStrong" tabular>
+        {formatMoney(Math.round(monthly), currency)} a month
+      </AppText>
+      {charges ? `, from ${count(charges, 'card payment', 'card payments')}` : ''}
+      {'. '}
+    </>
+  );
+}
+
+function CandidateRow({
   candidate: c,
   decision,
   onDecide,
 }: {
   candidate: Candidate;
   decision: Decision;
-  onDecide: (accept: boolean) => void;
-}) {
-  const { colors, spacing, radius } = useTheme();
-  const border = decision === true ? colors.success : colors.border;
-
-  return (
-    <Surface
-      style={{
-        gap: spacing.md,
-        borderColor: border,
-        opacity: decision === false ? 0.6 : 1,
-      }}
-    >
-      <View style={[styles.row, { gap: spacing.md }]}>
-        <MerchantAvatar name={c.name} color={c.brandColor} size={40} />
-        <View style={styles.flex}>
-          <AppText variant="bodyStrong" numberOfLines={1}>
-            {c.name}
-          </AppText>
-          <AppText variant="caption" color="textMuted">
-            Last charged {formatDay(c.lastCharge)} · {c.chargeCount}{' '}
-            {c.chargeCount === 1 ? 'charge' : 'charges'}
-          </AppText>
-        </View>
-        <View style={styles.right}>
-          <AppText variant="bodyStrong" tabular>
-            {formatMoney(c.lastAmountLocal, c.currency, { exact: true })}
-          </AppText>
-          {c.priceOriginal && c.originalCurrency ? (
-            <AppText variant="caption" color="textMuted" tabular>
-              {formatMoney(c.priceOriginal, c.originalCurrency, {
-                exact: true,
-              })}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
-      <AppText variant="caption" color="textMuted">
-        {c.reason}
-      </AppText>
-      <View style={[styles.row, { gap: spacing.sm, flexWrap: 'wrap' }]}>
-        {c.cadence ? <Chip label={CADENCE_LABEL[c.cadence]} /> : null}
-        {c.category ? <Chip label={c.category} /> : null}
-      </View>
-      <View style={[styles.row, { gap: spacing.sm }]}>
-        <Choice
-          label="I pay for this"
-          icon={Check}
-          active={decision === true}
-          tone={colors.success}
-          onPress={() => onDecide(true)}
-          radius={radius.full}
-        />
-        <Choice
-          label="Not a subscription"
-          icon={X}
-          active={decision === false}
-          tone={colors.textMuted}
-          onPress={() => onDecide(false)}
-          radius={radius.full}
-        />
-      </View>
-    </Surface>
-  );
-}
-
-function Choice({
-  label,
-  icon: Icon,
-  active,
-  tone,
-  onPress,
-  radius,
-}: {
-  label: string;
-  icon: typeof Check;
-  active: boolean;
-  tone: string;
-  onPress: () => void;
-  radius: number;
+  onDecide: (value: Decision) => void;
 }) {
   const { colors, spacing } = useTheme();
+  const unsure = c.confidence === 'CHECK';
+  const dropped = unsure && decision === false;
+  const last = `last ${formatDay(c.lastCharge)}`;
+  const charges =
+    c.chargeCount === 1
+      ? `1 charge, on ${formatDay(c.lastCharge)}`
+      : `${c.chargeCount} charges, ${last}`;
+
   return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: active }}
-      accessibilityLabel={label}
-      style={[
-        styles.choice,
-        {
-          borderRadius: radius,
-          gap: spacing.xs,
-          borderColor: active ? tone : colors.border,
-          backgroundColor: active ? `${tone}26` : 'transparent',
-        },
-      ]}
-    >
-      <Icon
-        size={16}
-        color={active ? tone : colors.textMuted}
-        strokeWidth={2.5}
-      />
-      <AppText
-        variant="label"
-        style={{ color: active ? tone : colors.textMuted }}
-        numberOfLines={1}
-      >
-        {label}
-      </AppText>
-    </PressableScale>
+    <ListRow
+      leading={
+        <View style={[styles.row, { gap: spacing.md + 2 }]}>
+          <CheckBox checked={decision === true} />
+          <MerchantAvatar
+            name={c.name}
+            slug={c.merchantKey}
+            category={c.category}
+            color={c.brandColor}
+            size={40}
+            muted={decision === false}
+          />
+        </View>
+      }
+      title={c.name}
+      meta={
+        dropped
+          ? 'Won’t be added'
+          : c.cadence
+          ? `${CADENCE_LABEL[c.cadence]}, ${last}`
+          : charges
+      }
+      amount={formatMoney(c.lastAmountLocal, c.currency)}
+      amountNote={
+        c.priceOriginal && c.originalCurrency
+          ? formatMoney(c.priceOriginal, c.originalCurrency, { exact: true })
+          : undefined
+      }
+      dim={decision === false}
+      checked={decision === true}
+      onPress={() =>
+        // Unticking an unsure one goes back to "not decided", so nothing is lost by a slip.
+        onDecide(decision === true ? (unsure ? undefined : false) : true)
+      }
+      trailing={
+        dropped ? (
+          <LinkText
+            label="Undo"
+            accessibilityLabel={`Undo, ${c.name}`}
+            onPress={() => onDecide(undefined)}
+          />
+        ) : unsure ? (
+          <Pressable
+            onPress={() => onDecide(false)}
+            hitSlop={{ top: 6, bottom: 6, left: 4, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${c.name} is not a subscription`}
+            style={styles.drop}
+          >
+            <X color={colors.textMuted} size={20} />
+          </Pressable>
+        ) : undefined
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  right: { alignItems: 'flex-end' },
-  choice: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
+  drop: {
+    width: 36,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
 });

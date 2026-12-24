@@ -106,6 +106,8 @@ export type Dashboard = {
   upcoming: {
     id: string;
     name: string;
+    merchantSlug: string | null;
+    category: string | null;
     brandColor: string | null;
     date: string;
     amount: number;
@@ -184,7 +186,8 @@ export type ImportResult = {
   statement: {
     id: string;
     bank: string;
-    card: { id: string; nickname: string };
+    /** `currency` is missing when the API is older than the app. */
+    card: { id: string; nickname: string; currency?: string };
     periodStart: string;
     periodEnd: string;
     charges: number;
@@ -193,7 +196,7 @@ export type ImportResult = {
   };
   candidates: Candidate[];
   updatedSubscriptions: string[];
-  alerts: { type: string; title: string; body: string }[];
+  alerts: { type: string; title: string; body: string; locked: boolean }[];
   rewards: Rewards;
 };
 
@@ -238,6 +241,8 @@ export type AppAlert = {
   title: string;
   body: string;
   subscriptionId: string | null;
+  /** Free plan: the details are hidden until the user has Pro. */
+  locked: boolean;
   createdAt: string;
   read: boolean;
 };

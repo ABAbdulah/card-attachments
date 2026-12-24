@@ -12,28 +12,28 @@ type Props = {
   icon?: LucideIcon;
   tone?: keyof Pick<
     ColorTokens,
-    'primary' | 'success' | 'reward' | 'danger' | 'textMuted'
+    'link' | 'success' | 'reward' | 'danger' | 'textMuted'
   >;
 };
 
 /** Selectable pill, or a static status tag when it has no onPress. */
 export function Chip({ label, selected, onPress, icon: Icon, tone }: Props) {
   const { colors, radius, spacing } = useTheme();
-  const accent = tone ? colors[tone] : colors.secondary;
+  const accent = tone ? colors[tone] : colors.link;
   const fg = selected ? colors.onPrimary : tone ? accent : colors.text;
   const style = {
     backgroundColor: selected
-      ? colors.secondary
+      ? colors.primary
       : tone
       ? `${accent}1F`
       : colors.surfaceRaised,
     borderColor: selected
-      ? colors.secondary
+      ? colors.primary
       : tone
       ? 'transparent'
       : colors.border,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: onPress ? spacing.lg : spacing.md,
     gap: spacing.xs,
   };
   const content = (

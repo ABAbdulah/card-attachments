@@ -45,7 +45,7 @@ export function Button({
       fg: colors.text,
       border: colors.border,
     },
-    ghost: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
+    ghost: { bg: 'transparent', fg: colors.link, border: 'transparent' },
     danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
   }[variant];
   const inactive = disabled || loading;

@@ -7,3 +7,6 @@
 # Personal start-up notes and editor files: keep local
 /SETUP.md
 /.idea/
+
+# Python cache
+__pycache__/

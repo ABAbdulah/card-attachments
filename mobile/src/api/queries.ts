@@ -92,9 +92,12 @@ export const useExposure = () =>
   useQuery({
     queryKey: keys.exposure,
     queryFn: () =>
-      api<{ currency: string; merchants: ExposureMerchant[] }>(
-        '/cards/exposure',
-      ),
+      api<{
+        currency: string;
+        merchants: ExposureMerchant[];
+        /** Free plan: how many more merchants Pro would show. */
+        hiddenCount: number;
+      }>('/cards/exposure'),
   });
 export const useCandidates = () =>
   useQuery({
@@ -175,30 +178,13 @@ export function useSetStatus() {
         `/subscriptions/${id}/status`,
         { method: 'POST', body: { status } },
       ),
-    // Flip the toggle instantly; the server response confirms it.
-    onMutate: async ({ id, status }) => {
-      await qc.cancelQueries({ queryKey: keys.subscriptions });
-      const previous = qc.getQueryData<{
-        currency: string;
-        subscriptions: Subscription[];
-      }>(keys.subscriptions);
-      if (previous) {
-        qc.setQueryData(keys.subscriptions, {
-          ...previous,
-          subscriptions: previous.subscriptions.map(s =>
-            s.id === id ? { ...s, status } : s,
-          ),
-        });
-      }
-      return { previous };
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous)
-        qc.setQueryData(keys.subscriptions, context.previous);
-    },
-    onSettled: async (_data, _err, { id }) => {
-      await qc.invalidateQueries({ queryKey: keys.subscription(id) });
-      await invalidate();
+    onSuccess: ({ subscription }, { id }) => {
+      qc.setQueryData<SubscriptionDetail>(
+        keys.subscription(id),
+        detail => detail && { ...detail, subscription },
+      );
+      // Not returned: waiting for the refresh would delay the celebration.
+      invalidate();
     },
   });
 }
@@ -301,6 +287,24 @@ export function useMarkAlertsRead() {
       await qc.invalidateQueries({ queryKey: keys.alerts });
       await qc.invalidateQueries({ queryKey: keys.dashboard });
     },
+  });
+}
+
+/** Asks the server to check the store purchase, then refreshes everything Pro unlocks. */
+export function useSyncPlan() {
+  const invalidate = useInvalidateMoney();
+  return useMutation({
+    mutationFn: () => api<{ user: User }>('/billing/sync', { method: 'POST' }),
+    onSuccess: invalidate,
+  });
+}
+
+/** After a reward video: opens the full merchant list for 24 hours. */
+export function useClaimAdReward() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>('/billing/ad-reward', { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.exposure }),
   });
 }
 

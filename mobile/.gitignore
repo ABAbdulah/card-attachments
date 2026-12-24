@@ -76,3 +76,6 @@ yarn-error.log
 
 # Release signing key and its password: back these up, never commit them
 android/keystore.properties
+
+# Builds copied here by scripts/play_release.py
+/release/

@@ -1,33 +1,31 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { CircleCheck, Circle, ChevronRight } from 'lucide-react-native';
+import {
+  ChevronRight,
+  Circle,
+  CircleCheck,
+  ListChecks,
+} from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Dashboard } from '../../api/types';
 import { AppText } from '../../components/AppText';
-import { ProgressBar } from '../../components/Progress';
+import { ListRow } from '../../components/List';
 import { Sheet } from '../../components/Sheet';
 import { haptics } from '../../lib/haptics';
-import {
-  enableReminders,
-  remindersActive,
-  setPrefs,
-} from '../../lib/reminders';
+import { setPrefs } from '../../lib/prefs';
+import { enableReminders, remindersActive } from '../../lib/reminders';
 import { toast } from '../../store/ui';
 import { useTheme } from '../../theme';
 
 type Step = {
   id: string;
   title: string;
-  reward?: string;
   done: boolean;
   locked?: boolean;
   onPress: () => void;
 };
 
-/**
- * First-run checklist: the five things that make the app useful, each one
- * and opens in a sheet from a compact progress line.
- */
+/** First-run checklist: the five things that make the app useful, in a sheet behind one row. */
 export function Checklist({ data }: { data: Dashboard }) {
   const navigation = useNavigation();
   const { colors, spacing } = useTheme();
@@ -45,14 +43,12 @@ export function Checklist({ data }: { data: Dashboard }) {
     {
       id: 'scan',
       title: 'Scan a bank statement',
-      reward: '+30 XP',
       done: scanned,
       onPress: () => navigation.navigate('Import'),
     },
     {
       id: 'review',
       title: 'Review what we found',
-      reward: '+25 XP',
       done: scanned && data.pendingCandidates === 0,
       locked: !scanned,
       onPress: () => navigation.navigate('Review'),
@@ -77,7 +73,6 @@ export function Checklist({ data }: { data: Dashboard }) {
     {
       id: 'cancel',
       title: 'Cancel one you don’t use',
-      reward: '+50 XP',
       done: data.cancelledCount > 0,
       onPress: () => navigation.navigate('Tabs', { screen: 'Subscriptions' }),
     },
@@ -98,18 +93,13 @@ export function Checklist({ data }: { data: Dashboard }) {
 
   return (
     <>
-      <Pressable
+      <ListRow
+        leading={<ListChecks color={colors.link} size={20} />}
+        title="Finish setting up"
+        meta={`${done} of ${steps.length} done`}
+        trailing={<ChevronRight color={colors.textMuted} size={20} />}
         onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={`${done} of ${steps.length} set up. Open setup steps.`}
-        style={{ gap: spacing.xs, minHeight: 48, justifyContent: 'center' }}
-      >
-        <View style={[styles.row, styles.between]}>
-          <AppText variant="label" color="textMuted">{done} of {steps.length} set up</AppText>
-          <ChevronRight color={colors.textMuted} size={18} />
-        </View>
-        <ProgressBar progress={done / steps.length} color="primary" height={3} accessibilityLabel="Setup progress" />
-      </Pressable>
+      />
       <Sheet visible={open} onClose={() => setOpen(false)} title="Get set up">
         <View>
           {steps.map(step => {
@@ -133,7 +123,6 @@ export function Checklist({ data }: { data: Dashboard }) {
                 <AppText variant="body" color={step.done ? 'textMuted' : 'text'} style={[styles.flex, step.done && styles.struck]}>
                   {step.title}
                 </AppText>
-                {!step.done && step.reward ? <AppText variant="label" color="reward">{step.reward}</AppText> : null}
                 {!disabled ? <ChevronRight color={colors.textMuted} size={18} /> : null}
               </Pressable>
             );
@@ -147,7 +136,6 @@ export function Checklist({ data }: { data: Dashboard }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  between: { justifyContent: 'space-between' },
   step: { minHeight: 48, paddingHorizontal: 4 },
   struck: { textDecorationLine: 'line-through' },
 });

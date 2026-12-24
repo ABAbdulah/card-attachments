@@ -131,13 +131,19 @@ android {
         }
         release {
             signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug
-            // Test-only: `-PlanTest=true` lets a release build call a plain-HTTP API on
-            // your home network. Normal and store builds keep cleartext traffic off.
-            if (project.hasProperty("lanTest")) {
-                manifestPlaceholders = [usesCleartextTraffic: "true"]
-            }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+// Test-only: `-PlanTest=true` lets a release build call a plain-HTTP API on your home
+// network. Normal and store builds keep cleartext traffic off. This is set per variant
+// because React Native resets the build type's own value to "false".
+if (project.hasProperty("lanTest")) {
+    androidComponents {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.manifestPlaceholders.put("usesCleartextTraffic", "true")
         }
     }
 }

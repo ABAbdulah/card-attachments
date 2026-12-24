@@ -21,6 +21,7 @@ import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { Mascot } from '../../components/Mascot';
 import { AppText } from '../../components/AppText';
 import { useTheme } from '../../theme';
+import { fonts } from '../../theme/tokens';
 
 const ITEMS = [
   { name: 'Netflix', title: 'Netflix renews tomorrow', detail: 'About Rs 4,148 will be charged' },
@@ -68,10 +69,10 @@ export function WelcomePhone() {
     }
     cycle.value = withRepeat(
       withSequence(
-        withSpring(1, { damping: 17, stiffness: 180 }),
-        withDelay(300, withSpring(2, { damping: 17, stiffness: 180 })),
-        withDelay(300, withSpring(3, { damping: 17, stiffness: 180 })),
-        withDelay(300, withSpring(3.5, { damping: 17, stiffness: 180 })),
+        withSpring(1, { damping: 17, stiffness: 180, mass: 1 }),
+        withDelay(300, withSpring(2, { damping: 17, stiffness: 180, mass: 1 })),
+        withDelay(300, withSpring(3, { damping: 17, stiffness: 180, mass: 1 })),
+        withDelay(300, withSpring(3.5, { damping: 17, stiffness: 180, mass: 1 })),
         withDelay(1500, withTiming(0, { duration: 500, easing: Easing.out(Easing.cubic) })),
       ),
       -1,
@@ -128,7 +129,7 @@ function Notification({ item, index, cycle }: { item: (typeof ITEMS)[number]; in
         { scale },
       ],
     };
-  }, [index]);
+  });
 
   return (
     <AnimatedView style={[styles.banner, { backgroundColor: colors.phoneSurface, borderColor: 'rgba(255,255,255,0.16)' }, style]}>
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
   camera: { position: 'absolute', top: 9, alignSelf: 'center', width: 7, height: 7, borderRadius: 4, opacity: 0.9 },
   clockBlock: { alignItems: 'center', marginTop: '11%' },
-  clockText: { fontSize: 42, lineHeight: 50, fontFamily: 'NunitoSans', fontWeight: '300' },
+  clockText: { fontSize: 42, lineHeight: 50, fontFamily: fonts.medium },
   notifications: { position: 'absolute', top: '28%', left: 6, right: 6, height: '50%' },
   banner: { position: 'absolute', left: 0, right: 0, minHeight: 54, borderRadius: 16, borderWidth: 1, padding: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   bannerCopy: { flex: 1, minWidth: 0 },

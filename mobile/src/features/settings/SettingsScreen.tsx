@@ -1,69 +1,62 @@
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  Bell,
-  ChevronRight,
-  Crown,
-  Download,
-  FileText,
-  LogOut,
-  Scale,
-  Trash2,
-  Wallet,
-} from 'lucide-react-native';
+import { ChevronRight, ExternalLink, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Pressable,
-  Share,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { Alert, Linking, Share, StyleSheet, View } from 'react-native';
 import { api, errorMessage } from '../../api/client';
-import { API_URL } from '../../config';
 import { useMe, useUpdateMe } from '../../api/queries';
+import type { MeResponse } from '../../api/types';
 import { AppText } from '../../components/AppText';
-import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
+import { CurrencySheet } from '../../components/CurrencyList';
+import { IconTile, List, ListRow, Section } from '../../components/List';
+import { Button } from '../../components/Button';
 import { Screen } from '../../components/Screen';
-import { Sheet } from '../../components/Sheet';
 import { Surface } from '../../components/Surface';
 import { Toggle } from '../../components/Toggle';
-import { enableReminders, getPrefs, setPrefs } from '../../lib/reminders';
+import { API_URL } from '../../config';
+import { adPrivacyOptionsRequired, showAdPrivacyOptions } from '../../lib/ads';
+import { haptics } from '../../lib/haptics';
+import { setPrefs } from '../../lib/prefs';
+import { MANAGE_PURCHASES_URL } from '../../lib/purchases';
+import { REMINDER_CHOICES } from '../../lib/reminders';
+import { useReminderSettings } from '../../lib/useReminderSettings';
 import type { AppScreenProps } from '../../navigation/types';
 import { useSession } from '../../store/session';
 import { toast } from '../../store/ui';
 import { useTheme } from '../../theme';
-import { CurrencyList } from '../auth/OnboardingScreen';
+
+const openLink = (url: string) =>
+  Linking.openURL(url).catch(() => toast('Could not open the link.', 'error'));
 
 export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
-  const { colors, spacing } = useTheme();
+  const { colors } = useTheme();
   const me = useMe();
   const update = useUpdateMe();
   const qc = useQueryClient();
   const session = useSession();
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const [reminders, setReminders] = useState(true);
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
+  const [adChoices, setAdChoices] = useState(false);
   const user = me.data?.user;
 
   useEffect(() => {
-    getPrefs().then(p => setReminders(p.reminders));
+    adPrivacyOptionsRequired()
+      .then(setAdChoices)
+      .catch(() => undefined);
   }, []);
 
-  const toggleReminders = async (on: boolean) => {
-    if (on && !(await enableReminders())) {
-      toast(
-        'Allow notifications in your phone settings to get reminders.',
-        'error',
-      );
-      return;
-    }
-    setReminders(on);
-    await setPrefs({ reminders: on });
-    await qc.invalidateQueries({ queryKey: ['subscriptions'] });
-    toast(on ? 'Reminders on: 3 days before each renewal.' : 'Reminders off.');
-  };
+  const changeCurrency = (code: string) =>
+    update.mutate(
+      { homeCurrency: code },
+      {
+        onSuccess: () => {
+          setCurrencyOpen(false);
+          // The user chose, so a statement must not change it any more.
+          setPrefs({ currencyGuessed: false }).catch(() => undefined);
+        },
+        onError: e => toast(errorMessage(e), 'error'),
+      },
+    );
 
   const signOut = async () => {
     const refreshToken = session.session?.refreshToken;
@@ -95,7 +88,11 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
   const deleteAccount = () =>
     Alert.alert(
       'Delete your account?',
-      'This permanently deletes your account, subscriptions, statements data, XP and badges. It cannot be undone.',
+      `This permanently deletes your account, subscriptions, statements data, XP and badges. It cannot be undone.${
+        user?.plan === 'PRO'
+          ? ' It does not cancel a yearly Pro plan: do that in Google Play first.'
+          : ''
+      }`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -116,192 +113,185 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
       ],
     );
 
+  const more = <ChevronRight color={colors.textMuted} size={20} />;
+  const external = <ExternalLink color={colors.textMuted} size={18} />;
+
   return (
     <Screen leading="back" title="Settings">
-      <Surface padded={false}>
-        <View style={[styles.row, { padding: spacing.lg, gap: spacing.md }]}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
-              {user?.email ?? '…'}
-            </AppText>
-            <AppText variant="caption" color="textMuted">
-              Signed in with an email code
-            </AppText>
-          </View>
-          <Chip
-            label={user?.plan === 'PRO' ? 'Pro' : 'Free'}
-            tone={user?.plan === 'PRO' ? 'reward' : 'textMuted'}
-          />
-        </View>
-        {user?.plan !== 'PRO' ? (
-          <Row
-            icon={Crown}
-            label="Upgrade to Pro"
-            detail="Unlimited scans and subscriptions"
-            onPress={() => navigation.navigate('Paywall')}
-            tint={colors.reward}
-          />
-        ) : null}
-      </Surface>
-
-      <Surface padded={false}>
-        <Row
-          icon={Wallet}
-          label="Currency"
-          detail={user?.homeCurrency ?? ''}
-          onPress={() => setCurrencyOpen(true)}
-          first
-        />
-        <View
-          style={[
-            styles.row,
-            {
-              padding: spacing.lg,
-              gap: spacing.md,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: colors.border,
-            },
-          ]}
-        >
-          <Bell color={colors.textMuted} size={20} />
-          <View style={styles.flex}>
-            <AppText variant="body">Renewal reminders</AppText>
-            <AppText variant="caption" color="textMuted">
-              3 days before each charge
-            </AppText>
-          </View>
-          <Toggle
-            value={reminders}
-            onChange={toggleReminders}
-            accessibilityLabel="Renewal reminders"
-          />
-        </View>
-      </Surface>
-
-      <View style={{ gap: spacing.sm }}>
-        <AppText variant="heading">Your data</AppText>
-        <AppText variant="caption" color="textMuted">
-          Statement files are never stored. We keep your card payments,
-          subscriptions and progress so they follow you to a new phone.
-        </AppText>
-        <Surface padded={false}>
-          <Row
-            icon={Download}
-            label={busy === 'export' ? 'Preparing export…' : 'Export my data'}
-            onPress={exportData}
-            first
-          />
-          <Row
-            icon={Trash2}
-            label={busy === 'delete' ? 'Deleting…' : 'Delete my account'}
-            onPress={deleteAccount}
-            tint={colors.danger}
-          />
-        </Surface>
-        <Surface padded={false}>
-          <Row
-            icon={FileText}
-            label="Privacy policy"
-            onPress={() =>
-              Linking.openURL(`${API_URL}/privacy`).catch(() =>
-                toast('Could not open the link.', 'error'),
-              )
-            }
-            first
-          />
-          <Row
-            icon={Scale}
-            label="Terms of use"
-            onPress={() =>
-              Linking.openURL(`${API_URL}/terms`).catch(() =>
-                toast('Could not open the link.', 'error'),
-              )
-            }
-          />
-        </Surface>
-      </View>
-
-      <Button
-        label="Sign out"
-        variant="secondary"
-        icon={LogOut}
-        onPress={signOut}
+      <Plan
+        me={me.data}
+        onUpgrade={() => navigation.navigate('Paywall')}
+        onManage={() => openLink(MANAGE_PURCHASES_URL)}
       />
-      <AppText variant="caption" color="textMuted" align="center">
-        CardSweep 1.0.0
+
+      <Reminders />
+
+      <Section title="Money">
+        <ListRow
+          title="Currency"
+          meta="All totals are shown in it"
+          amount={user?.homeCurrency}
+          trailing={more}
+          onPress={() => setCurrencyOpen(true)}
+        />
+      </Section>
+
+      <Section
+        title="Your data"
+        note="Statement files are never stored. Card payments, subscriptions and progress are kept, so they follow you to a new phone."
+      >
+        <List>
+          <ListRow
+            title={busy === 'export' ? 'Preparing export…' : 'Export my data'}
+            trailing={more}
+            onPress={busy ? undefined : exportData}
+          />
+          <ListRow
+            title="Privacy policy"
+            trailing={external}
+            onPress={() => openLink(`${API_URL}/privacy`)}
+          />
+          <ListRow
+            title="Terms of use"
+            trailing={external}
+            onPress={() => openLink(`${API_URL}/terms`)}
+          />
+          {adChoices ? (
+            <ListRow
+              title="Ad privacy choices"
+              trailing={more}
+              onPress={() =>
+                showAdPrivacyOptions().catch(() =>
+                  toast('Could not open ad choices.', 'error'),
+                )
+              }
+            />
+          ) : null}
+        </List>
+      </Section>
+
+      <Section title="Account">
+        <List>
+          <ListRow title="Sign out" onPress={signOut} />
+          <ListRow
+            leading={<IconTile icon={TriangleAlert} tone="danger" />}
+            title={busy === 'delete' ? 'Deleting…' : 'Delete my account'}
+            meta="Removes everything, for good"
+            tone="danger"
+            onPress={busy ? undefined : deleteAccount}
+          />
+        </List>
+      </Section>
+
+      <AppText variant="caption" color="textMuted">
+        CardSweep 1.0.0. Service names and logos belong to their owners and only
+        show which service you pay for. CardSweep is not affiliated with them.
       </AppText>
 
-      <Sheet
+      <CurrencySheet
         visible={currencyOpen}
         onClose={() => setCurrencyOpen(false)}
-        title="Currency"
-      >
-        <CurrencyList
-          value={user?.homeCurrency ?? 'PKR'}
-          onChange={code =>
-            update.mutate(
-              { homeCurrency: code },
-              {
-                onSuccess: () => setCurrencyOpen(false),
-                onError: e => toast(errorMessage(e), 'error'),
-              },
-            )
-          }
-        />
-      </Sheet>
+        value={user?.homeCurrency ?? 'PKR'}
+        onChange={changeCurrency}
+      />
     </Screen>
   );
 }
 
-function Row({
-  icon: Icon,
-  label,
-  detail,
-  onPress,
-  tint,
-  first,
+function Plan({
+  me,
+  onUpgrade,
+  onManage,
 }: {
-  icon: typeof Bell;
-  label: string;
-  detail?: string;
-  onPress: () => void;
-  tint?: string;
-  first?: boolean;
+  me?: MeResponse;
+  onUpgrade: () => void;
+  onManage: () => void;
 }) {
-  const { colors, spacing } = useTheme();
+  const { spacing } = useTheme();
+  if (!me) return null;
+  const { user, usage, limits } = me;
+  const pro = user.plan === 'PRO';
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      style={({ pressed }) => [
-        styles.row,
-        {
-          padding: spacing.lg,
-          gap: spacing.md,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-          backgroundColor: pressed ? colors.surfaceRaised : 'transparent',
-        },
-      ]}
-    >
-      <Icon color={tint ?? colors.textMuted} size={20} />
+    <Surface style={[styles.row, { gap: spacing.md }]}>
       <View style={styles.flex}>
-        <AppText variant="body" style={tint ? { color: tint } : undefined}>
-          {label}
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {user.email}
         </AppText>
-        {detail ? (
-          <AppText variant="caption" color="textMuted">
-            {detail}
-          </AppText>
-        ) : null}
+        <AppText variant="caption" color={pro ? 'reward' : 'textMuted'}>
+          {limits
+            ? `Free plan: ${usage.statements} of ${limits.statements} scans this month, ${usage.manualSubscriptions} of ${limits.manualSubscriptions} added by hand`
+            : 'CardSweep Pro'}
+        </AppText>
       </View>
-      <ChevronRight color={colors.textMuted} size={18} />
-    </Pressable>
+      <Button
+        label={pro ? 'Manage' : 'Go Pro'}
+        variant={pro ? 'secondary' : 'primary'}
+        onPress={pro ? onManage : onUpgrade}
+        accessibilityHint={pro ? 'Opens Google Play' : undefined}
+        style={styles.plan}
+      />
+    </Surface>
+  );
+}
+
+function Reminders() {
+  const { colors, spacing } = useTheme();
+  const { settings, setOn, toggleDay } = useReminderSettings();
+  const on = settings?.on ?? false;
+  return (
+    <Section title="Reminders">
+      <View style={[styles.row, styles.setting, { gap: spacing.md }]}>
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">Tell me before a charge</AppText>
+          <AppText variant="caption" color="textMuted">
+            A notification on this phone, at 10 in the morning
+          </AppText>
+        </View>
+        <Toggle
+          value={on}
+          onChange={setOn}
+          accessibilityLabel="Tell me before a charge"
+          disabled={!settings}
+        />
+      </View>
+      {settings && on ? (
+        <View
+          style={[
+            styles.days,
+            { gap: spacing.md, borderTopColor: colors.border },
+          ]}
+        >
+          <AppText variant="body" color="textMuted">
+            How long before? Pick as many as you like.
+          </AppText>
+          <View style={[styles.wrap, { gap: spacing.sm }]}>
+            {REMINDER_CHOICES.map(({ days, label }) => (
+              <Chip
+                key={days}
+                label={label}
+                selected={settings.days.includes(days)}
+                onPress={() => {
+                  haptics.tap();
+                  toggleDay(days);
+                }}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  plan: { paddingHorizontal: 18 },
+  setting: { minHeight: 64 },
+  days: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    paddingBottom: 6,
+  },
 });

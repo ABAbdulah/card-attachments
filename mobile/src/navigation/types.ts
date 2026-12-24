@@ -1,5 +1,6 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { ImportResult } from '../api/types';
 
 export type AuthStackParamList = {
   Welcome: undefined;
@@ -18,9 +19,15 @@ export type AppStackParamList = {
   Onboarding: undefined;
   Tabs: NavigatorScreenParams<TabParamList>;
   Import: undefined;
-  Review: undefined;
-  AddSubscription: { subscriptionId?: string } | undefined;
-  SubscriptionDetail: { id: string };
+  /** `scan` is set right after an import, so the result and the list share one screen. */
+  Review:
+    | { scan: Pick<ImportResult['statement'], 'charges'> & Pick<ImportResult, 'alerts'> }
+    | undefined;
+  AddSubscription:
+    | { subscriptionId?: string; merchantSlug?: string }
+    | undefined;
+  /** `cancel` opens the cancel steps straight away. */
+  SubscriptionDetail: { id: string; cancel?: boolean };
   Settings: undefined;
   Paywall: { reason?: string } | undefined;
   Alerts: undefined;

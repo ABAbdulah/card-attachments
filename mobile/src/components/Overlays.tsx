@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '../lib/haptics';
 import { useUi } from '../store/ui';
 import { useTheme } from '../theme';
+import { confettiColors, motion } from '../theme/tokens';
 import { Mascot } from './Mascot';
 import { AppText } from './AppText';
 
@@ -46,7 +47,7 @@ export function ToastHost() {
       ? colors.danger
       : toast.tone === 'success'
       ? colors.success
-      : colors.primary;
+      : colors.link;
 
   return (
     <Animated.View
@@ -83,44 +84,53 @@ export function ToastHost() {
   );
 }
 
+const CONFETTI_COUNT = 40;
+
+/** One piece of a burst: thrown up and out from behind the card, then falls and fades. */
 function ConfettiPiece({ index }: { index: number }) {
   const { width, height } = Dimensions.get('window');
-  const { colors } = useTheme();
   const seed = useMemo(
     () => ({
-      x: Math.random() * width,
-      drift: (Math.random() - 0.5) * 160,
-      delay: Math.random() * 250 + index,
-      rotate: Math.random() * 720 - 360,
+      x: (Math.random() - 0.5) * width * 1.5,
+      lift: height * (0.45 + Math.random() * 0.55),
+      fall: height * (1.2 + Math.random() * 0.4),
+      delay: Math.random() * 120,
+      rotate: Math.random() * 1080 - 540,
       size: 6 + Math.random() * 6,
-
+      color: confettiColors[index % confettiColors.length],
     }),
-    [index, width],
+    [index, width, height],
   );
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = withDelay(
       seed.delay,
-      withTiming(1, { duration: 1500, easing: Easing.out(Easing.quad) }),
+      withTiming(1, { duration: 2000, easing: Easing.linear }),
     );
   }, [seed.delay, t]);
 
   const style = useAnimatedStyle(() => ({
-    opacity: 1 - t.value * 0.9,
+    opacity: t.value === 0 ? 0 : Math.min(1, (1 - t.value) * 4),
     transform: [
-      { translateX: seed.x + seed.drift * t.value },
-      { translateY: -40 + t.value * height * 0.75 },
+      // Sideways speed fades like air drag; lift and fall make the arc.
+      { translateX: seed.x * (1 - (1 - t.value) ** 2) },
+      {
+        translateY: -seed.lift * 1.6 * t.value + seed.fall * t.value * t.value,
+      },
       { rotate: `${seed.rotate * t.value}deg` },
     ],
   }));
   return (
     <Animated.View
+      pointerEvents="none"
       style={[
         styles.confetti,
         {
+          left: width / 2,
+          top: height / 2,
           width: seed.size,
           height: seed.size * 1.6,
-          backgroundColor: colors.glow,
+          backgroundColor: seed.color,
         },
         style,
       ]}
@@ -165,12 +175,15 @@ export function CelebrationHost() {
         accessibilityLabel="Dismiss"
       />
       {!reduced
-        ? Array.from({ length: 28 }, (_, i) => (
+        ? Array.from({ length: CONFETTI_COUNT }, (_, i) => (
             <ConfettiPiece key={i} index={i} />
           ))
         : null}
       <Animated.View
-        entering={ZoomIn.springify().damping(14)}
+        entering={ZoomIn.springify()
+          .damping(motion.spring.damping)
+          .stiffness(motion.spring.stiffness)
+          .mass(motion.spring.mass)}
         accessibilityLiveRegion="assertive"
         style={[
           styles.card,
@@ -236,7 +249,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', zIndex: 100 },
   toastWrap: { position: 'absolute', left: 0, right: 0, zIndex: 200 },
   toast: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
-  confetti: { position: 'absolute', top: 0, left: 0, borderRadius: 2 },
+  confetti: { position: 'absolute', borderRadius: 2 },
   card: { width: '82%', maxWidth: 360, alignItems: 'stretch', borderWidth: 1 },
   icon: {
     alignSelf: 'center',

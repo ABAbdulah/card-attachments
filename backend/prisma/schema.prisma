@@ -65,17 +65,19 @@ enum AlertType {
 }
 
 model User {
-  id                 String       @id @default(uuid()) @db.Uuid
-  email              String       @unique
-  displayName        String?      @map("display_name")
-  authProvider       AuthProvider @map("auth_provider")
-  homeCurrency       String       @default("PKR") @map("home_currency") @db.Char(3)
-  plan               Plan         @default(FREE)
+  id                     String       @id @default(uuid()) @db.Uuid
+  email                  String       @unique
+  displayName            String?      @map("display_name")
+  authProvider           AuthProvider @map("auth_provider")
+  homeCurrency           String       @default("PKR") @map("home_currency") @db.Char(3)
+  plan                   Plan         @default(FREE)
   /// Monthly savings goal in the home currency, for the savings ring.
-  savingsGoalMonthly Decimal?     @map("savings_goal_monthly") @db.Decimal(14, 2)
-  onboarded          Boolean      @default(false)
-  createdAt          DateTime     @default(now()) @map("created_at")
-  updatedAt          DateTime     @updatedAt @map("updated_at")
+  savingsGoalMonthly     Decimal?     @map("savings_goal_monthly") @db.Decimal(14, 2)
+  onboarded              Boolean      @default(false)
+  /// Free plan: the full merchant list is open until then, earned by watching a reward video.
+  merchantsUnlockedUntil DateTime?    @map("merchants_unlocked_until")
+  createdAt              DateTime     @default(now()) @map("created_at")
+  updatedAt              DateTime     @updatedAt @map("updated_at")
 
   devices       Device[]
   cards         Card[]
@@ -151,16 +153,16 @@ model Card {
 
 /// Metadata only. The uploaded statement file is never stored.
 model Statement {
-  id               String   @id @default(uuid()) @db.Uuid
-  cardId           String   @map("card_id") @db.Uuid
-  bank             String
-  periodStart      DateTime @map("period_start") @db.Date
-  periodEnd        DateTime @map("period_end") @db.Date
+  id             String   @id @default(uuid()) @db.Uuid
+  cardId         String   @map("card_id") @db.Uuid
+  bank           String
+  periodStart    DateTime @map("period_start") @db.Date
+  periodEnd      DateTime @map("period_end") @db.Date
   /// Card charges found in the file (transfers are never stored).
-  chargeCount      Int      @map("charge_count")
+  chargeCount    Int      @map("charge_count")
   /// Charges already stored from an earlier, overlapping statement.
-  duplicateCount   Int      @default(0) @map("duplicate_count")
-  importedAt       DateTime @default(now()) @map("imported_at")
+  duplicateCount Int      @default(0) @map("duplicate_count")
+  importedAt     DateTime @default(now()) @map("imported_at")
 
   card         Card          @relation(fields: [cardId], references: [id], onDelete: Cascade)
   transactions Transaction[]
