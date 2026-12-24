@@ -1,8 +1,8 @@
 # CardSweep privacy policy
 
-Last updated: [DATE]
+Last updated: 25 December 2026
 
-CardSweep helps you find and manage the subscriptions charged to your bank card. This policy explains what we collect, why, and what you can do about it. CardSweep is operated by [COMPANY NAME] ("we").
+CardSweep helps you find and manage the subscriptions charged to your bank card. This policy explains what we collect, why, and what you can do about it. CardSweep is operated by APPLETTO (SMC-PRIVATE) LIMITED ("we").
 
 ## The short version
 
@@ -61,18 +61,18 @@ We will disclose data if the law requires it, and we will tell you when we are a
 
 ## How long we keep it
 
-We keep your data while your account exists. When you delete your account in Settings, everything is deleted from our database immediately and from backups within [30] days.
+We keep your data while your account exists. When you delete your account in Settings, everything is deleted from our database immediately and from any backups within 30 days. Google Play and RevenueCat keep their own records of any Pro purchase.
 
 ## Your choices and rights
 
 - **Export:** Settings → Export my data gives you everything we store about you.
-- **Delete:** Settings → Delete my account permanently deletes your account and data.
+- **Delete:** Settings → Delete my account permanently deletes your account and data. No longer have the app? See [how to delete your account](/delete-account).
 - **Correct:** you can edit or remove any subscription in the app.
 - **Remove a statement:** Cards → Statements scanned → remove deletes the payments that statement added.
 - **Ads:** reset or delete your advertising ID in your phone's Google settings. Where the law requires it, we ask for your consent first and you can change it in Settings → Ad privacy choices.
 - **Notifications:** turn reminders off in Settings or in your phone settings.
 
-Depending on where you live, you may have further rights, such as asking what we hold about you or objecting to how it is used. Contact us at [SUPPORT EMAIL] and we will reply within 30 days.
+Depending on where you live, you may have further rights, such as asking what we hold about you or objecting to how it is used. Contact us at abdullahtahirme@gmail.com and we will reply within 30 days.
 
 ## Security
 
@@ -88,5 +88,5 @@ If we change this policy in a way that matters, we will tell you in the app befo
 
 ## Contact
 
-[COMPANY NAME], [ADDRESS]
-[SUPPORT EMAIL]
+APPLETTO (SMC-PRIVATE) LIMITED, House # 1207, Street 1, Nisar Colony, Faisalabad 38000, Pakistan
+abdullahtahirme@gmail.com

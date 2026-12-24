@@ -130,5 +130,8 @@ describe('legal pages', () => {
     expect(privacy.text).toContain('<h1>CardSweep privacy policy</h1>');
     const terms = await api().get('/terms').expect(200);
     expect(terms.text).toContain('cannot cancel subscriptions for you');
+    const deletion = await api().get('/delete-account').expect(200);
+    expect(deletion.text).toContain('<h1>Delete your CardSweep account</h1>');
+    for (const { text } of [privacy, terms, deletion]) expect(text).not.toMatch(/\[(DATE|COMPANY NAME|ADDRESS|SUPPORT EMAIL|COUNTRY|30)\]/);
   });
 });

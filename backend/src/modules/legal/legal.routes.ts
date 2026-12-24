@@ -3,8 +3,8 @@ import { Router } from 'express';
 import { marked } from 'marked';
 
 /**
- * Public privacy policy and terms pages. The app stores require a public URL
- * for both; the text lives in backend/legal/*.md.
+ * Public privacy policy, terms and account deletion pages. The app stores
+ * require a public URL for them; the text lives in backend/legal/*.md.
  */
 const page = (file: string) => {
   const markdown = readFileSync(new URL(`../../../legal/${file}`, import.meta.url), 'utf8');
@@ -30,7 +30,7 @@ const page = (file: string) => {
 </html>`;
 };
 
-const pages = { privacy: page('privacy-policy.md'), terms: page('terms.md') };
+const pages = { privacy: page('privacy-policy.md'), terms: page('terms.md'), deleteAccount: page('delete-account.md') };
 
 export const legalRouter = Router();
 legalRouter.get('/privacy', (_req, res) => {
@@ -38,4 +38,7 @@ legalRouter.get('/privacy', (_req, res) => {
 });
 legalRouter.get('/terms', (_req, res) => {
   res.type('html').send(pages.terms);
+});
+legalRouter.get('/delete-account', (_req, res) => {
+  res.type('html').send(pages.deleteAccount);
 });

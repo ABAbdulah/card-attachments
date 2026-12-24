@@ -182,7 +182,10 @@ describe('sessions', () => {
 
   it('deletes the account and everything in it', async () => {
     const session = await signUp('d@example.com');
+    await api().post('/auth/password/forgot').send({ email: 'd@example.com' });
+    expect(await prisma.otpCode.count({ where: { email: 'd@example.com' } })).toBe(1);
     await api().delete('/me').set(bearer(session)).expect(204);
+    expect(await prisma.otpCode.count({ where: { email: 'd@example.com' } })).toBe(0);
     await api().get('/me').set(bearer(session)).expect(401);
     await signIn('d@example.com', PASSWORD).expect(401);
   });

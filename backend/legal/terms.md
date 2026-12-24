@@ -1,8 +1,8 @@
 # CardSweep terms of use
 
-Last updated: [DATE]
+Last updated: 25 December 2026
 
-These terms apply when you use CardSweep, operated by [COMPANY NAME] ("we"). By creating an account you agree to them.
+These terms apply when you use CardSweep, operated by APPLETTO (SMC-PRIVATE) LIMITED ("we"). By creating an account you agree to them.
 
 ## What CardSweep does
 
@@ -50,9 +50,9 @@ You can delete your account at any time in Settings. We may end accounts that br
 
 ## Law
 
-These terms are governed by the laws of [COUNTRY], unless the law of your country of residence requires otherwise.
+These terms are governed by the laws of Pakistan, unless the law of your country of residence requires otherwise.
 
 ## Contact
 
-[COMPANY NAME], [ADDRESS]
-[SUPPORT EMAIL]
+APPLETTO (SMC-PRIVATE) LIMITED, House # 1207, Street 1, Nisar Colony, Faisalabad 38000, Pakistan
+abdullahtahirme@gmail.com

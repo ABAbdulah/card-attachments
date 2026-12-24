@@ -45,11 +45,15 @@ usersRouter.get(
   }),
 );
 
-/** Permanently deletes the account and everything linked to it (cascading foreign keys). */
+/**
+ * Permanently deletes the account and everything linked to it (cascading foreign keys).
+ * Password reset codes are linked by email address only, so they are deleted here.
+ */
 usersRouter.delete(
   '/',
   route(async (req, res) => {
-    await prisma.user.deleteMany({ where: { id: userId(req) } });
+    const { id, email } = await getUserOrThrow(userId(req));
+    await prisma.$transaction([prisma.otpCode.deleteMany({ where: { email } }), prisma.user.deleteMany({ where: { id } })]);
     res.status(204).end();
   }),
 );
