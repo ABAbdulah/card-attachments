@@ -98,7 +98,7 @@ Deploy a new version from the repo root. It uploads committed files only, so pri
 python scripts/deploy_backend.py
 ```
 
-`backend/railway.json` builds the API, runs migrations and the catalog seed before each deploy, and checks `/health/ready`. If a step fails, the old version keeps running.
+Each deploy builds the API, runs migrations and the catalog seed, and checks `/health/ready`. If a step fails, the old version keeps running. These steps are set on the service in Railway, because uploads from the command line ignored `backend/railway.json`. Change both together.
 
 | Variable on `cardsweep-api` | State |
 |---|---|
