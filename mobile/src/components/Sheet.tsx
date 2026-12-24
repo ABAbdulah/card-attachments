@@ -108,8 +108,38 @@ export function Sheet({ visible, onClose, title, children }: Props) {
     );
   }, [visible, slideUp, unmount, progress, motion.base]);
 
+  // The app draws behind the system bars, so on Android the window does not shrink for
+  // the keyboard. Without this lift the keyboard covers the field being typed in.
+  const lift = useSharedValue(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !mounted) return;
+    const move = (to: number) => {
+      lift.value = withTiming(to, {
+        duration: motion.base,
+        easing: Easing.out(Easing.cubic),
+      });
+    };
+    const shown = Keyboard.addListener('keyboardDidShow', e =>
+      move(e.endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener('keyboardDidHide', () => move(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+      lift.value = 0;
+    };
+  }, [mounted, lift, motion.base]);
+
+  // A tall sheet rises only as far as the status bar, so its title stays readable.
+  const top = window.height - insets.top;
   const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - progress.value) * panelHeight.value }],
+    transform: [
+      {
+        translateY:
+          (1 - progress.value) * panelHeight.value -
+          Math.min(lift.value, Math.max(0, top - panelHeight.value)),
+      },
+    ],
   }));
   const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 

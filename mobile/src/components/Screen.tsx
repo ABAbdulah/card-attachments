@@ -1,7 +1,8 @@
 import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -47,6 +48,7 @@ export function Screen({
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const keyboardOpen = useAndroidKeyboardOpen();
   const LeadingIcon = leading === 'close' ? X : ArrowLeft;
 
   const header =
@@ -103,9 +105,11 @@ export function Screen({
   };
 
   return (
+    // Android too: the app draws behind the system bars, so its window does not shrink
+    // for the keyboard, and the lowest fields and the footer would end up under it.
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <View pointerEvents="none" style={styles.atmosphere}>
         <Svg width="100%" height={320}>
@@ -153,7 +157,8 @@ export function Screen({
             {
               paddingHorizontal: spacing.xl - 4,
               paddingTop: spacing.md + 4,
-              paddingBottom: insets.bottom + spacing.lg,
+              // The keyboard already covers the navigation bar.
+              paddingBottom: (keyboardOpen ? 0 : insets.bottom) + spacing.lg,
               borderTopColor: colors.border,
               backgroundColor: colors.background,
             },
@@ -164,6 +169,22 @@ export function Screen({
       ) : null}
     </KeyboardAvoidingView>
   );
+}
+
+function useAndroidKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const shown = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () =>
+      setOpen(false),
+    );
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return open;
 }
 
 /** Large title at the top of the content, for screens that open with a statement or a question. */

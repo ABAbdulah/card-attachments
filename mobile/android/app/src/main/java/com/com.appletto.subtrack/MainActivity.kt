@@ -25,11 +25,15 @@ class MainActivity : ReactActivity() {
   /**
    * React Native picks the navigation bar's light or dark look only when the app opens. Without
    * this, the bar keeps the old look when the phone switches theme while the app is open.
+   *
+   * [newConfig] holds the phone's theme. The app's resources hold the one picked in Settings, so
+   * the bar follows those.
    */
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     val isDark =
-        (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
     WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars =
         !isDark
   }

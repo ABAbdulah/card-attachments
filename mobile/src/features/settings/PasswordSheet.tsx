@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { View, type TextInput } from 'react-native';
 import { api, errorMessage } from '../../api/client';
 import { keys } from '../../api/queries';
 import type { Session } from '../../api/types';
@@ -42,6 +42,7 @@ function Form({
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [tried, setTried] = useState(false);
+  const newField = useRef<ComponentRef<typeof TextInput>>(null);
 
   const missing = hasPassword && !current;
   const badNext = newPasswordError(next);
@@ -79,15 +80,20 @@ function Form({
           label="Current password"
           value={current}
           onChangeText={setCurrent}
+          onSubmitEditing={() => newField.current?.focus()}
+          submitBehavior="submit"
+          returnKeyType="next"
           error={tried && missing ? 'Enter your current password.' : null}
         />
       ) : null}
       <PasswordInput
+        ref={newField}
         kind="new"
         label="New password"
         value={next}
         onChangeText={setNext}
         onSubmitEditing={submit}
+        returnKeyType="go"
         helper={`At least ${MIN_PASSWORD} characters`}
         error={
           save.error ? errorMessage(save.error) : tried ? badNext : null
