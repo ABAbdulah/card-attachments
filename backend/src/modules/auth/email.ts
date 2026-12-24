@@ -1,10 +1,13 @@
 import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 
-/** Sends the sign-in code. Without an email provider (development) the code is logged instead. */
-export async function sendLoginCode(email: string, code: string): Promise<void> {
+/** False in production without an email provider: a code nobody receives must not be made, or logged. */
+export const canSendEmail = !!env.RESEND_API_KEY || env.NODE_ENV !== 'production';
+
+/** Sends the password reset code. Without an email provider (development) the code is logged instead. */
+export async function sendResetCode(email: string, code: string): Promise<void> {
   if (!env.RESEND_API_KEY) {
-    logger.info(`Sign-in code for ${email}: ${code} (no RESEND_API_KEY, so it was not emailed)`);
+    logger.info(`Password reset code for ${email}: ${code} (no RESEND_API_KEY, so it was not emailed)`);
     return;
   }
 
@@ -15,12 +18,12 @@ export async function sendLoginCode(email: string, code: string): Promise<void> 
       from: env.EMAIL_FROM,
       to: email,
       subject: `${code} is your CardSweep code`,
-      text: `Your CardSweep sign-in code is ${code}.\n\nIt expires in 10 minutes. If you did not ask for it, ignore this email.`,
+      text: `Your CardSweep code is ${code}. Type it in the app to choose a new password.\n\nIt expires in 10 minutes. If you did not ask for it, ignore this email: your password stays the same.`,
     }),
   });
 
   if (!res.ok) {
-    logger.error({ status: res.status }, 'Sign-in email failed');
+    logger.error({ status: res.status }, 'Password reset email failed');
     throw new Error(`Email provider returned ${res.status}`);
   }
 }

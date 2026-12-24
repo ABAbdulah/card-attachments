@@ -11,6 +11,8 @@ export type Prefs = {
   homeView: 'list' | 'calendar';
   /** True while the currency is our guess, so the first statement may correct it. */
   currencyGuessed: boolean;
+  /** Light or dark, or 'auto' to follow the phone. */
+  appearance: 'auto' | 'light' | 'dark';
 };
 
 const DEFAULT_PREFS: Prefs = {
@@ -19,6 +21,7 @@ const DEFAULT_PREFS: Prefs = {
   checklistDismissed: false,
   homeView: 'list',
   currencyGuessed: false,
+  appearance: 'auto',
 };
 
 export async function getPrefs(): Promise<Prefs> {

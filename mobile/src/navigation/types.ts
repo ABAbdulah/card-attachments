@@ -4,8 +4,10 @@ import type { ImportResult } from '../api/types';
 
 export type AuthStackParamList = {
   Welcome: undefined;
-  Email: undefined;
-  Code: { email: string; devCode?: string };
+  SignUp: { email?: string } | undefined;
+  SignIn: { email?: string } | undefined;
+  Forgot: { email?: string } | undefined;
+  Reset: { email: string; devCode?: string };
 };
 
 export type TabParamList = {

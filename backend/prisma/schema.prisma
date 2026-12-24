@@ -69,6 +69,8 @@ model User {
   email                  String       @unique
   displayName            String?      @map("display_name")
   authProvider           AuthProvider @map("auth_provider")
+  /// scrypt hash. Empty for accounts made earlier with an emailed code, until they set a password.
+  passwordHash           String?      @map("password_hash")
   homeCurrency           String       @default("PKR") @map("home_currency") @db.Char(3)
   plan                   Plan         @default(FREE)
   /// Monthly savings goal in the home currency, for the savings ring.
@@ -91,7 +93,7 @@ model User {
   @@map("users")
 }
 
-/// One-time sign-in codes. Only a hash of the code is stored.
+/// One-time codes that prove who owns an email address, to reset a password. Only a hash of the code is stored.
 model OtpCode {
   id         String    @id @default(uuid()) @db.Uuid
   email      String

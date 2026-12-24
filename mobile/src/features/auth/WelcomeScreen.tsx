@@ -1,4 +1,3 @@
-import { Mail } from 'lucide-react-native';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { AppText } from '../../components/AppText';
@@ -16,13 +15,14 @@ export function WelcomeScreen({ navigation }: AuthScreenProps<'Welcome'>) {
       footer={
         <View style={{ gap: spacing.md }}>
           <Button
-            label="Continue with email"
-            icon={Mail}
-            onPress={() => navigation.navigate('Email')}
+            label="Create account"
+            onPress={() => navigation.navigate('SignUp')}
           />
-          <AppText variant="caption" color="textMuted" align="center">
-            New or returning, we send you a code. No password.
-          </AppText>
+          <Button
+            label="Sign in"
+            variant="secondary"
+            onPress={() => navigation.navigate('SignIn')}
+          />
         </View>
       }
     >

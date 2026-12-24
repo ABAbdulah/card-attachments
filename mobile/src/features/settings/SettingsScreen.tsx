@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, ExternalLink, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Share, StyleSheet, View } from 'react-native';
@@ -10,13 +9,14 @@ import { Chip } from '../../components/Chip';
 import { CurrencySheet } from '../../components/CurrencyList';
 import { IconTile, List, ListRow, Section } from '../../components/List';
 import { Button } from '../../components/Button';
+import { Segmented } from '../../components/Segmented';
 import { Screen } from '../../components/Screen';
 import { Surface } from '../../components/Surface';
 import { Toggle } from '../../components/Toggle';
 import { API_URL } from '../../config';
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from '../../lib/ads';
 import { haptics } from '../../lib/haptics';
-import { setPrefs } from '../../lib/prefs';
+import { getPrefs, setPrefs } from '../../lib/prefs';
 import { MANAGE_PURCHASES_URL } from '../../lib/purchases';
 import { REMINDER_CHOICES } from '../../lib/reminders';
 import { useReminderSettings } from '../../lib/useReminderSettings';
@@ -24,6 +24,12 @@ import type { AppScreenProps } from '../../navigation/types';
 import { useSession } from '../../store/session';
 import { toast } from '../../store/ui';
 import { useTheme } from '../../theme';
+import {
+  APPEARANCES,
+  chooseAppearance,
+  type Appearance,
+} from '../../theme/appearance';
+import { PasswordSheet } from './PasswordSheet';
 
 const openLink = (url: string) =>
   Linking.openURL(url).catch(() => toast('Could not open the link.', 'error'));
@@ -32,9 +38,9 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
   const { colors } = useTheme();
   const me = useMe();
   const update = useUpdateMe();
-  const qc = useQueryClient();
   const session = useSession();
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
   const [adChoices, setAdChoices] = useState(false);
   const user = me.data?.user;
@@ -66,7 +72,6 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
         body: { refreshToken },
         auth: false,
       }).catch(() => undefined);
-    qc.clear();
     await session.signOut();
   };
 
@@ -102,7 +107,6 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
             setBusy('delete');
             try {
               await api('/me', { method: 'DELETE' });
-              qc.clear();
               await session.signOut();
             } catch (err) {
               toast(errorMessage(err), 'error');
@@ -125,6 +129,8 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
       />
 
       <Reminders />
+
+      <Look />
 
       <Section title="Money">
         <ListRow
@@ -172,6 +178,18 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
 
       <Section title="Account">
         <List>
+          {user ? (
+            <ListRow
+              title={user.hasPassword ? 'Change password' : 'Set a password'}
+              meta={
+                user.hasPassword
+                  ? undefined
+                  : 'You need one to sign in on another phone'
+              }
+              trailing={more}
+              onPress={() => setPasswordOpen(true)}
+            />
+          ) : null}
           <ListRow title="Sign out" onPress={signOut} />
           <ListRow
             leading={<IconTile icon={TriangleAlert} tone="danger" />}
@@ -193,6 +211,11 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
         onClose={() => setCurrencyOpen(false)}
         value={user?.homeCurrency ?? 'PKR'}
         onChange={changeCurrency}
+      />
+      <PasswordSheet
+        visible={passwordOpen}
+        hasPassword={user?.hasPassword ?? false}
+        onClose={() => setPasswordOpen(false)}
       />
     </Screen>
   );
@@ -231,6 +254,36 @@ function Plan({
         style={styles.plan}
       />
     </Surface>
+  );
+}
+
+/** Light, dark, or the same as the phone. */
+function Look() {
+  const { spacing } = useTheme();
+  const [value, setValue] = useState<Appearance | null>(null);
+
+  useEffect(() => {
+    getPrefs().then(p => setValue(p.appearance));
+  }, []);
+
+  return (
+    <Section title="Appearance">
+      <View style={{ gap: spacing.md }}>
+        <Segmented
+          options={APPEARANCES}
+          value={value ?? 'auto'}
+          onChange={next => {
+            setValue(next);
+            chooseAppearance(next).catch(() =>
+              toast('Could not save your choice.', 'error'),
+            );
+          }}
+        />
+        <AppText variant="caption" color="textMuted">
+          Auto uses the same setting as your phone.
+        </AppText>
+      </View>
+    </Section>
   );
 }
 

@@ -54,12 +54,17 @@ export async function rotateRefreshToken(refreshToken: string) {
   if (!stored || stored.expiresAt < new Date()) return undefined;
 
   if (stored.revokedAt) {
-    await prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await revokeAllSessions(stored.userId);
     return undefined;
   }
 
   await prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
   return { userId: stored.userId, ...(await issueSession(stored.userId)) };
+}
+
+/** Ends every session of a user, for example after a password change. */
+export async function revokeAllSessions(userId: string) {
+  await prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
 }
 
 export async function revokeRefreshToken(refreshToken: string) {

@@ -13,6 +13,8 @@ export type User = {
   plan: Plan;
   savingsGoalMonthly: number | null;
   onboarded: boolean;
+  /** False for accounts made earlier with an emailed code. */
+  hasPassword: boolean;
   createdAt: string;
 };
 

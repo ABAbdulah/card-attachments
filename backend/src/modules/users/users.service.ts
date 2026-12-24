@@ -14,6 +14,8 @@ export function serializeUser(user: User) {
     plan: user.plan,
     savingsGoalMonthly: user.savingsGoalMonthly ? user.savingsGoalMonthly.toNumber() : null,
     onboarded: user.onboarded,
+    /** Never the hash itself: the app only needs to know whether to ask for the current password. */
+    hasPassword: user.passwordHash !== null,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -50,6 +52,7 @@ export async function assertWithinPlan(user: User, kind: keyof typeof FREE_LIMIT
 export async function exportUserData(userId: string) {
   return prisma.user.findUniqueOrThrow({
     where: { id: userId },
+    omit: { passwordHash: true },
     include: {
       cards: { include: { statements: true, transactions: true } },
       subscriptions: true,

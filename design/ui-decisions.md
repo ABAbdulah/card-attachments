@@ -64,6 +64,7 @@ The user asked for the build without answering these, so Claude chose. Each one 
 2. Cards: All / This month / Next month. The two month views show the amount paid and the amount due.
 3. Welcome: the headline stays above the phone, because it explains the notifications before they arrive.
 4. Reminders start with a week before and a day before.
-5. The scan result and the review are now one screen, so the full-screen ad shows after the user saves the list, not before it.
+5. Sign-in code: the user later asked for real accounts, so the app now has Create account and Sign in with a password. The code screen is used to reset a password.
+6. The scan result and the review are now one screen, so the full-screen ad shows after the user saves the list, not before it.
 
 To rebuild the page, edit the files in `design/src/` and run `node design/src/build.mjs "D:/Abdullah/Appletto/bank card/design/ui-revamp.html"`.

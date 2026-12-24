@@ -27,7 +27,7 @@ npm run dev                   # http://localhost:3010/health/ready
 
 Checks: `npm test` (needs the `subtrack_test` database: `docker compose exec postgres psql -U subtrack -c "CREATE DATABASE subtrack_test;"` once, then `DATABASE_URL=postgresql://subtrack:subtrack@localhost:5440/subtrack_test npx prisma migrate deploy`), `npm run typecheck`.
 
-Without `RESEND_API_KEY` the sign-in code is printed in the API log and shown in the app (development only).
+Without `RESEND_API_KEY` the password reset code is printed in the API log and shown in the app (development only).
 
 Try the detector on a statement without the app:
 
@@ -86,12 +86,27 @@ cd mobile/android
 
 Release builds are signed with the upload key in `mobile/android/app/subtrack-upload.keystore`; its password is in `mobile/android/keystore.properties`. Both are git-ignored. **Back them up somewhere safe** (a password manager): without them you cannot ship updates under the same Play listing until Google resets the upload key.
 
-A release build talks to `PROD_API_URL` in `mobile/src/config.ts`, so it only works once the backend is deployed.
+A release build talks to `PROD_API_URL` in `mobile/src/config.ts`, the API on Railway.
 
-## Deploy the backend to Railway
+## Backend on Railway
 
-1. Create a Railway project with a **Postgres** service and a service from this repository with root directory `backend`.
-2. Set variables on the API service: `DATABASE_URL` (reference the Postgres service), `NODE_ENV=production`, `JWT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, and optionally `ANTHROPIC_API_KEY`. To sell Pro, also set `REVENUECAT_API_KEY` (RevenueCat secret key) and `REVENUECAT_WEBHOOK_SECRET`, and point a RevenueCat webhook at `<API URL>/billing/revenuecat` with that secret as its Authorization header.
-3. `backend/railway.json` builds the API, runs migrations and the catalog seed before each deploy, and health-checks `/health/ready`.
-4. Put the public API URL in `mobile/src/config.ts` (`PROD_API_URL`).
-5. The privacy policy and terms are then live at `<API URL>/privacy` and `<API URL>/terms` (needed for the store listings). Fill in the placeholders in `backend/legal/` first.
+The API and its Postgres database run in the Railway project **cardsweep** (Singapore): <https://cardsweep-api-production.up.railway.app>. The database is reachable only from inside the project.
+
+Deploy a new version from the repo root. It uploads committed files only, so private files in the folder can never go along:
+
+```sh
+python scripts/deploy_backend.py
+```
+
+`backend/railway.json` builds the API, runs migrations and the catalog seed before each deploy, and checks `/health/ready`. If a step fails, the old version keeps running.
+
+| Variable on `cardsweep-api` | State |
+|---|---|
+| `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production` | Set |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Not set. Until then "Forgot your password?" says it is not switched on |
+| `ANTHROPIC_API_KEY` | Not set. Until then only SadaPay PDFs, simple PDF tables and CSV files can be read |
+| `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET` | Not set. Needed to sell Pro. Point a RevenueCat webhook at `<API URL>/billing/revenuecat` with the secret as its Authorization header |
+
+No file storage is needed: a statement is read in memory and dropped. Only the card payments found in it are saved.
+
+The privacy policy and terms are live at `<API URL>/privacy` and `<API URL>/terms`. Fill in the placeholders in `backend/legal/` before a store release.

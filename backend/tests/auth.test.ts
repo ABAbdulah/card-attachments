@@ -1,57 +1,171 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, resetDb } from './helpers.js';
+import { prisma } from '../src/lib/prisma.js';
+import { api, createUser, resetDb } from './helpers.js';
 
-const sent: { email: string; code: string }[] = [];
+const mail = vi.hoisted(() => ({ canSend: true, sent: [] as { email: string; code: string }[] }));
 vi.mock('../src/modules/auth/email.js', () => ({
-  sendLoginCode: async (email: string, code: string) => {
-    sent.push({ email, code });
+  get canSendEmail() {
+    return mail.canSend;
+  },
+  sendResetCode: async (email: string, code: string) => {
+    mail.sent.push({ email, code });
   },
 }));
 
+const PASSWORD = 'correct horse battery';
+type SessionBody = { accessToken: string; refreshToken: string; user: { email: string; onboarded: boolean; hasPassword: boolean } };
+
 beforeEach(async () => {
-  sent.length = 0;
+  mail.canSend = true;
+  mail.sent.length = 0;
   await resetDb();
 });
 
-async function signIn(email: string) {
-  await api().post('/auth/otp/request').send({ email }).expect(200);
-  const { code } = sent[sent.length - 1]!;
-  const res = await api().post('/auth/otp/verify').send({ email, code }).expect(200);
-  return res.body as { accessToken: string; refreshToken: string; user: { email: string; onboarded: boolean } };
+const bearer = (session: { accessToken: string }) => ({ Authorization: `Bearer ${session.accessToken}` });
+
+async function signUp(email: string, password = PASSWORD) {
+  const res = await api().post('/auth/signup').send({ email, password }).expect(201);
+  return res.body as SessionBody;
 }
 
-describe('email code sign-in', () => {
-  it('signs in with the emailed code and creates the account', async () => {
-    const session = await signIn('New.User@Example.com');
-    expect(session.user).toMatchObject({ email: 'new.user@example.com', onboarded: false });
+const signIn = (email: string, password: string) => api().post('/auth/signin').send({ email, password });
 
-    const me = await api().get('/me').set('Authorization', `Bearer ${session.accessToken}`).expect(200);
+describe('sign up and sign in', () => {
+  it('creates an account and signs in to it later', async () => {
+    const session = await signUp('New.User@Example.com');
+    expect(session.user).toMatchObject({ email: 'new.user@example.com', onboarded: false, hasPassword: true });
+
+    const again = await signIn('new.user@example.com', PASSWORD).expect(200);
+    const me = await api().get('/me').set(bearer(again.body)).expect(200);
     expect(me.body.user.email).toBe('new.user@example.com');
     expect(me.body.limits).toEqual({ statements: 1, manualSubscriptions: 5 });
   });
 
+  it('refuses a second account for the same email and keeps the first password', async () => {
+    await signUp('a@example.com');
+    const res = await api().post('/auth/signup').send({ email: 'A@example.com', password: 'another password' }).expect(409);
+    expect(res.body.code).toBe('EMAIL_TAKEN');
+    await signIn('a@example.com', 'another password').expect(401);
+    await signIn('a@example.com', PASSWORD).expect(200);
+  });
+
+  it('refuses a short password', async () => {
+    const res = await api().post('/auth/signup').send({ email: 'a@example.com', password: 'short' }).expect(400);
+    expect(res.body.code).toBe('VALIDATION');
+  });
+
+  it('gives the same answer for a wrong password, an unknown email and an account without a password', async () => {
+    await signUp('a@example.com');
+    await createUser('code-only@example.com');
+    const answers = await Promise.all([
+      signIn('a@example.com', 'wrong password').expect(401),
+      signIn('nobody@example.com', PASSWORD).expect(401),
+      signIn('code-only@example.com', PASSWORD).expect(401),
+    ]);
+    expect(new Set(answers.map((r) => JSON.stringify(r.body))).size).toBe(1);
+  });
+
+  it('never stores or returns the password', async () => {
+    const session = await signUp('a@example.com');
+    const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { email: 'a@example.com' } });
+    expect(passwordHash).toMatch(/^scrypt\$/);
+    expect(passwordHash).not.toContain(PASSWORD);
+
+    const me = await api().get('/me').set(bearer(session)).expect(200);
+    const exported = await api().get('/me/export').set(bearer(session)).expect(200);
+    expect(JSON.stringify([session, me.body, exported.body])).not.toMatch(/scrypt|passwordHash/);
+  });
+});
+
+describe('password reset', () => {
+  const forgot = (email: string) => api().post('/auth/password/forgot').send({ email });
+  const reset = (email: string, code: string, password = 'a brand new one') =>
+    api().post('/auth/password/reset').send({ email, code, password });
+
+  it('sets a new password with the emailed code and ends old sessions', async () => {
+    const old = await signUp('a@example.com');
+    await forgot('a@example.com').expect(200);
+    const res = await reset('a@example.com', mail.sent[0]!.code).expect(200);
+    await api().get('/me').set(bearer(res.body)).expect(200);
+
+    await api().post('/auth/refresh').send({ refreshToken: old.refreshToken }).expect(401);
+    await signIn('a@example.com', PASSWORD).expect(401);
+    await signIn('a@example.com', 'a brand new one').expect(200);
+  });
+
+  it('gives a first password to an account made with a code', async () => {
+    await createUser('code-only@example.com');
+    await forgot('code-only@example.com').expect(200);
+    await reset('code-only@example.com', mail.sent[0]!.code).expect(200);
+    await signIn('code-only@example.com', 'a brand new one').expect(200);
+  });
+
   it('rejects a wrong code and locks the code after five tries', async () => {
-    await api().post('/auth/otp/request').send({ email: 'a@example.com' }).expect(200);
-    const { code } = sent[0]!;
+    await signUp('a@example.com');
+    await forgot('a@example.com').expect(200);
+    const { code } = mail.sent[0]!;
     const wrong = code === '000000' ? '111111' : '000000';
 
     for (let i = 0; i < 5; i++) {
-      const res = await api().post('/auth/otp/verify').send({ email: 'a@example.com', code: wrong }).expect(400);
+      const res = await reset('a@example.com', wrong).expect(400);
       expect(res.body.code).toBe('CODE_INVALID');
     }
-    const locked = await api().post('/auth/otp/verify').send({ email: 'a@example.com', code }).expect(400);
+    const locked = await reset('a@example.com', code).expect(400);
     expect(locked.body.code).toBe('CODE_EXPIRED');
+    await signIn('a@example.com', PASSWORD).expect(200);
   });
 
   it('does not accept the same code twice', async () => {
-    await signIn('b@example.com');
-    const { code } = sent[0]!;
-    const again = await api().post('/auth/otp/verify').send({ email: 'b@example.com', code }).expect(400);
+    await signUp('b@example.com');
+    await forgot('b@example.com').expect(200);
+    const { code } = mail.sent[0]!;
+    await reset('b@example.com', code).expect(200);
+    const again = await reset('b@example.com', code, 'yet another one').expect(400);
     expect(again.body.code).toBe('CODE_EXPIRED');
   });
 
+  it('does not tell whether an email has an account, and sends nothing without one', async () => {
+    const res = await forgot('nobody@example.com').expect(200);
+    expect(res.body).toEqual({ sent: true });
+    expect(mail.sent).toHaveLength(0);
+  });
+
+  it('says so when no email service is set up, and makes no code', async () => {
+    mail.canSend = false;
+    await signUp('a@example.com');
+    const res = await forgot('a@example.com').expect(503);
+    expect(res.body.code).toBe('EMAIL_OFF');
+    expect(await prisma.otpCode.count()).toBe(0);
+  });
+});
+
+describe('changing the password', () => {
+  const change = (session: { accessToken: string }, body: object) => api().post('/me/password').set(bearer(session)).send(body);
+
+  it('needs the current password and signs out other phones', async () => {
+    const other = await signUp('a@example.com');
+    const here = (await signIn('a@example.com', PASSWORD).expect(200)).body as SessionBody;
+
+    const wrong = await change(here, { currentPassword: 'nope', newPassword: 'a brand new one' }).expect(400);
+    expect(wrong.body.code).toBe('WRONG_PASSWORD');
+    await change(here, { newPassword: 'a brand new one' }).expect(400);
+
+    const next = await change(here, { currentPassword: PASSWORD, newPassword: 'a brand new one' }).expect(200);
+    await api().post('/auth/refresh').send({ refreshToken: next.body.refreshToken }).expect(200);
+    await signIn('a@example.com', 'a brand new one').expect(200);
+    await api().post('/auth/refresh').send({ refreshToken: other.refreshToken }).expect(401);
+  });
+
+  it('sets a first password for an account made with a code', async () => {
+    const { auth } = await createUser('code-only@example.com');
+    await api().post('/me/password').set(auth).send({ newPassword: 'a brand new one' }).expect(200);
+    await signIn('code-only@example.com', 'a brand new one').expect(200);
+  });
+});
+
+describe('sessions', () => {
   it('rotates refresh tokens and revokes everything when an old one is reused', async () => {
-    const session = await signIn('c@example.com');
+    const session = await signUp('c@example.com');
     const first = await api().post('/auth/refresh').send({ refreshToken: session.refreshToken }).expect(200);
     expect(first.body.refreshToken).not.toBe(session.refreshToken);
 
@@ -67,9 +181,9 @@ describe('email code sign-in', () => {
   });
 
   it('deletes the account and everything in it', async () => {
-    const session = await signIn('d@example.com');
-    const auth = { Authorization: `Bearer ${session.accessToken}` };
-    await api().delete('/me').set(auth).expect(204);
-    await api().get('/me').set(auth).expect(401);
+    const session = await signUp('d@example.com');
+    await api().delete('/me').set(bearer(session)).expect(204);
+    await api().get('/me').set(bearer(session)).expect(401);
+    await signIn('d@example.com', PASSWORD).expect(401);
   });
 });

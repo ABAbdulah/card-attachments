@@ -22,8 +22,8 @@ function devApiUrl(): string {
   return `http://${host ?? 'localhost'}:3010`;
 }
 
-// TODO(P1-T6): replace with the Railway production URL once it is deployed.
-const PROD_API_URL = 'https://api.example.invalid';
+/** The API on Railway. Every release build uses it. */
+const PROD_API_URL = 'https://cardsweep-api-production.up.railway.app';
 
 /**
  * Test-only (build with -PlanTest=true): a standalone release build looks for the API
@@ -33,7 +33,7 @@ const PROD_API_URL = 'https://api.example.invalid';
  *     Mobile Hotspot, so this works with no internet at all.
  *  2. The laptop's address on your normal Wi-Fi (check `ipconfig`; it can change).
  */
-const LAN_TEST_API_URLS: string[] = ['http://192.168.137.1:3010', 'http://192.168.100.12:3010'];
+const LAN_TEST_API_URLS: string[] = [];
 
 const FIND_TIMEOUT_MS = 1500;
 

@@ -25,9 +25,10 @@ import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { errorMessage } from '../api/client';
 import { CardsScreen } from '../features/cards/CardsScreen';
-import { CodeScreen } from '../features/auth/CodeScreen';
-import { EmailScreen } from '../features/auth/EmailScreen';
+import { AccountScreen } from '../features/auth/AccountScreen';
+import { ForgotScreen } from '../features/auth/ForgotScreen';
 import { OnboardingScreen } from '../features/auth/OnboardingScreen';
+import { ResetScreen } from '../features/auth/ResetScreen';
 import { WelcomeScreen } from '../features/auth/WelcomeScreen';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { ImportScreen } from '../features/import/ImportScreen';
@@ -246,8 +247,10 @@ function SignedOutStack() {
       }}
     >
       <AuthStack.Screen name="Welcome" component={WelcomeScreen} />
-      <AuthStack.Screen name="Email" component={EmailScreen} />
-      <AuthStack.Screen name="Code" component={CodeScreen} />
+      <AuthStack.Screen name="SignUp" component={AccountScreen} />
+      <AuthStack.Screen name="SignIn" component={AccountScreen} />
+      <AuthStack.Screen name="Forgot" component={ForgotScreen} />
+      <AuthStack.Screen name="Reset" component={ResetScreen} />
     </AuthStack.Navigator>
   );
 }

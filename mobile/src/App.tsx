@@ -10,8 +10,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from './api/client';
 import { CelebrationHost, ToastHost } from './components/Overlays';
 import { RootNavigator } from './navigation/RootNavigator';
+import { syncReminders } from './lib/reminders';
 import { useSession } from './store/session';
 import { useTheme } from './theme';
+import { restoreAppearance } from './theme/appearance';
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache(),
@@ -29,12 +31,23 @@ const queryClient = new QueryClient({
   },
 });
 
+// However a session ends, the next person on this phone must not see its data or get its reminders.
+useSession.subscribe((now, before) => {
+  if (before.status === 'signedIn' && now.status === 'signedOut') {
+    queryClient.clear();
+    syncReminders([], 'PKR');
+  }
+});
+
 export default function App() {
   const { isDark } = useTheme();
   const restore = useSession(s => s.restore);
 
   useEffect(() => {
-    restore();
+    // The splash stays until the session is read, so the colours are right from the first screen.
+    restoreAppearance()
+      .catch(() => undefined)
+      .finally(restore);
   }, [restore]);
 
   return (

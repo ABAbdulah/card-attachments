@@ -27,8 +27,8 @@ Status: `[x]` done and tested, `[~]` built but waiting on an account, key or mor
 
 ## Phase 1: Backend foundation
 
-- [~] **P1-T1** Railway: `backend/railway.json` ready. Needs your Railway account to create the project.
-- [x] **P1-T2** Email one-time code sign-in, JWT access tokens, rotating refresh tokens with reuse detection
+- [x] **P1-T1** Railway project `cardsweep`: API and Postgres in Singapore
+- [x] **P1-T2** Sign up and sign in with email and password, reset by emailed code, JWT access tokens, rotating refresh tokens with reuse detection
 - [ ] **P1-T3** Google and Apple sign-in (needs OAuth client IDs and Apple developer account)
 - [x] **P1-T4** Auth middleware, rate limiting on code requests, request validation
 - [x] **P1-T5** Profile, home currency, savings goal, export my data, delete my account
@@ -50,7 +50,7 @@ Status: `[x]` done and tested, `[~]` built but waiting on an account, key or mor
 ## Phase 2: Core app
 
 - [x] **P2-T1** API client with Keychain/Keystore token storage and automatic refresh
-- [x] **P2-T2** Welcome, email, 6-digit code and currency onboarding screens
+- [x] **P2-T2** Welcome, create account, sign in, reset password and currency onboarding screens
 - [x] **P2-T3** Subscriptions endpoints (list, create, update, delete, toggle with rewards)
 - [x] **P2-T4** Cards endpoints
 - [x] **P2-T5** Exchange rates: daily refresh from open.er-api.com, cached in Postgres, offline fallback table

@@ -6,31 +6,30 @@ import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { PageTitle, Screen } from '../../components/Screen';
 import type { AuthScreenProps } from '../../navigation/types';
+import { emailError } from './validation';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function EmailScreen({ navigation }: AuthScreenProps<'Email'>) {
-  const [email, setEmail] = useState('');
-  const [touched, setTouched] = useState(false);
-  const valid = EMAIL.test(email.trim());
+export function ForgotScreen({ route, navigation }: AuthScreenProps<'Forgot'>) {
+  const [email, setEmail] = useState(route.params?.email ?? '');
+  const [tried, setTried] = useState(false);
+  const bad = emailError(email);
 
   const request = useMutation({
     mutationFn: () =>
-      api<{ sent: true; devCode?: string }>('/auth/otp/request', {
+      api<{ sent: true; devCode?: string }>('/auth/password/forgot', {
         method: 'POST',
         body: { email: email.trim() },
         auth: false,
       }),
     onSuccess: res =>
-      navigation.navigate('Code', {
+      navigation.navigate('Reset', {
         email: email.trim().toLowerCase(),
         devCode: res.devCode,
       }),
   });
 
   const submit = () => {
-    setTouched(true);
-    if (valid) request.mutate();
+    setTried(true);
+    if (!bad && !request.isPending) request.mutate();
   };
 
   return (
@@ -41,24 +40,23 @@ export function EmailScreen({ navigation }: AuthScreenProps<'Email'>) {
           label="Send code"
           onPress={submit}
           loading={request.isPending}
-          disabled={touched && !valid}
         />
       }
     >
       <PageTitle
-        title="What’s your email?"
-        body="We send you a 6-digit code. No password to remember."
+        title="Reset your password"
+        body="We send a 6-digit code to your email. It lets you choose a new password."
       />
       <Input
         label="Email"
         icon={Mail}
         value={email}
         onChangeText={setEmail}
-        onBlur={() => setTouched(true)}
         onSubmitEditing={submit}
         placeholder="you@example.com"
         keyboardType="email-address"
         autoCapitalize="none"
+        autoCorrect={false}
         autoComplete="email"
         textContentType="emailAddress"
         autoFocus
@@ -66,8 +64,8 @@ export function EmailScreen({ navigation }: AuthScreenProps<'Email'>) {
         error={
           request.error
             ? errorMessage(request.error)
-            : touched && email && !valid
-            ? 'Enter a valid email address.'
+            : tried
+            ? bad
             : null
         }
       />

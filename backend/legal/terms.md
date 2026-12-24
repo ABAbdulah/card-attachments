@@ -18,7 +18,7 @@ CardSweep is not a bank, a payment service or financial advice.
 
 ## Your account
 
-- Keep access to the email address you sign in with; it is how you get into your account.
+- Keep your password private, and keep access to your email address; it is how you get back in if you forget the password.
 - Only upload statements for accounts you own or are allowed to manage.
 - Do not misuse the service: no attempts to access other people's data, break the service, or upload files that are not bank statements.
 

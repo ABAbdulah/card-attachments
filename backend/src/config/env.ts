@@ -15,7 +15,7 @@ const schema = z
     /** Signs access tokens. Must be a long random string in production. */
     JWT_SECRET: z.string().min(32).default('dev-only-secret-change-me-dev-only-secret'),
 
-    /** Sign-in emails go through Resend when set; otherwise codes are logged (dev only). */
+    /** Password reset codes go through Resend. Without it, development shows the code and production turns resets off. */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default('CardSweep <login@example.com>'),
 
@@ -36,9 +36,6 @@ const schema = z
     if (value.NODE_ENV !== 'production') return;
     if (value.JWT_SECRET.startsWith('dev-only')) {
       ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'Set a real secret in production' });
-    }
-    if (!value.RESEND_API_KEY) {
-      ctx.addIssue({ code: 'custom', path: ['RESEND_API_KEY'], message: 'Required in production to send sign-in codes' });
     }
     if (value.ALLOW_DEV_UPGRADE) {
       ctx.addIssue({ code: 'custom', path: ['ALLOW_DEV_UPGRADE'], message: 'Must be false in production' });
