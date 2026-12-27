@@ -47,7 +47,7 @@ usersRouter.get(
 
 /**
  * Permanently deletes the account and everything linked to it (cascading foreign keys).
- * Password reset codes are linked by email address only, so they are deleted here.
+ * Emailed codes are linked by email address only, so they are deleted here.
  */
 usersRouter.delete(
   '/',

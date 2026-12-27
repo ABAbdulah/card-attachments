@@ -28,7 +28,7 @@ Status: `[x]` done and tested, `[~]` built but waiting on an account, key or mor
 ## Phase 1: Backend foundation
 
 - [x] **P1-T1** Railway project `cardsweep`: API and Postgres in Singapore
-- [x] **P1-T2** Sign up and sign in with email and password, reset by emailed code, JWT access tokens, rotating refresh tokens with reuse detection
+- [x] **P1-T2** Sign up with an emailed code, sign in with email and password, reset by emailed code, JWT access tokens, rotating refresh tokens with reuse detection
 - [ ] **P1-T3** Google and Apple sign-in (needs OAuth client IDs and Apple developer account)
 - [x] **P1-T4** Auth middleware, rate limiting on code requests, request validation
 - [x] **P1-T5** Profile, home currency, savings goal, export my data, delete my account

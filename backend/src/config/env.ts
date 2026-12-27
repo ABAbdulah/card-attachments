@@ -15,9 +15,11 @@ const schema = z
     /** Signs access tokens. Must be a long random string in production. */
     JWT_SECRET: z.string().min(32).default('dev-only-secret-change-me-dev-only-secret'),
 
-    /** Password reset codes go through Resend. Without it, development shows the code and production turns resets off. */
+    /** Sign-up and password reset codes go through Resend. Without it, development shows the code and production turns both off. */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().default('CardSweep <login@example.com>'),
+    /** App version 1.0 (1) has no code screen. While true, it can still create accounts without a code. */
+    ALLOW_SIGNUP_WITHOUT_CODE: flag,
 
     /** Enables the AI reader for statement formats without a dedicated parser. */
     ANTHROPIC_API_KEY: z.string().optional(),

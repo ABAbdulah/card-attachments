@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from '../src/config/env.js';
 import { prisma } from '../src/lib/prisma.js';
 import { api, createUser, resetDb } from './helpers.js';
 
-const mail = vi.hoisted(() => ({ canSend: true, sent: [] as { email: string; code: string }[] }));
+const mail = vi.hoisted(() => ({ canSend: true, sent: [] as { email: string; code: string; purpose: string }[] }));
 vi.mock('../src/modules/auth/email.js', () => ({
   get canSendEmail() {
     return mail.canSend;
   },
-  sendResetCode: async (email: string, code: string) => {
-    mail.sent.push({ email, code });
+  sendCode: async (email: string, code: string, purpose: string) => {
+    mail.sent.push({ email, code, purpose });
   },
 }));
 
@@ -23,8 +24,15 @@ beforeEach(async () => {
 
 const bearer = (session: { accessToken: string }) => ({ Authorization: `Bearer ${session.accessToken}` });
 
+const askCode = (email: string) => api().post('/auth/signup/code').send({ email });
+const createAccount = (body: object) => api().post('/auth/signup').send({ password: PASSWORD, ...body });
+const wrongCode = (code: string) => (code === '000000' ? '111111' : '000000');
+
+/** Both steps. Takes its own email back out, so each test sees only the mail it asked for. */
 async function signUp(email: string, password = PASSWORD) {
-  const res = await api().post('/auth/signup').send({ email, password }).expect(201);
+  await askCode(email).expect(200);
+  const { code } = mail.sent.pop()!;
+  const res = await createAccount({ email, password, code }).expect(201);
   return res.body as SessionBody;
 }
 
@@ -43,14 +51,17 @@ describe('sign up and sign in', () => {
 
   it('refuses a second account for the same email and keeps the first password', async () => {
     await signUp('a@example.com');
-    const res = await api().post('/auth/signup').send({ email: 'A@example.com', password: 'another password' }).expect(409);
+    const ask = await askCode('A@example.com').expect(409);
+    expect(ask.body.code).toBe('EMAIL_TAKEN');
+    expect(mail.sent).toHaveLength(0);
+    const res = await createAccount({ email: 'A@example.com', password: 'another password', code: '123456' }).expect(409);
     expect(res.body.code).toBe('EMAIL_TAKEN');
     await signIn('a@example.com', 'another password').expect(401);
     await signIn('a@example.com', PASSWORD).expect(200);
   });
 
   it('refuses a short password', async () => {
-    const res = await api().post('/auth/signup').send({ email: 'a@example.com', password: 'short' }).expect(400);
+    const res = await createAccount({ email: 'a@example.com', password: 'short', code: '123456' }).expect(400);
     expect(res.body.code).toBe('VALIDATION');
   });
 
@@ -74,6 +85,82 @@ describe('sign up and sign in', () => {
     const me = await api().get('/me').set(bearer(session)).expect(200);
     const exported = await api().get('/me/export').set(bearer(session)).expect(200);
     expect(JSON.stringify([session, me.body, exported.body])).not.toMatch(/scrypt|passwordHash/);
+  });
+});
+
+describe('the sign-up code', () => {
+  afterEach(() => {
+    env.ALLOW_SIGNUP_WITHOUT_CODE = false;
+  });
+
+  it('is emailed first, and no account exists until it is typed', async () => {
+    const ask = await askCode('New@Example.com').expect(200);
+    expect(ask.body).toEqual({ sent: true });
+    expect(mail.sent).toEqual([{ email: 'new@example.com', code: expect.stringMatching(/^\d{6}$/), purpose: 'signup' }]);
+    expect(await prisma.user.count()).toBe(0);
+
+    await createAccount({ email: 'new@example.com', code: mail.sent[0]!.code }).expect(201);
+    await signIn('new@example.com', PASSWORD).expect(200);
+  });
+
+  it('refuses a wrong code, a code for another email, and any code after five tries', async () => {
+    await askCode('a@example.com').expect(200);
+    await askCode('b@example.com').expect(200);
+    const [{ code }, other] = mail.sent as [{ code: string }, { code: string }];
+    const bad = await createAccount({ email: 'a@example.com', code: other.code === code ? wrongCode(code) : other.code }).expect(400);
+    expect(bad.body.code).toBe('CODE_INVALID');
+    for (let i = 0; i < 4; i++) await createAccount({ email: 'a@example.com', code: wrongCode(code) }).expect(400);
+
+    const locked = await createAccount({ email: 'a@example.com', code }).expect(400);
+    expect(locked.body.code).toBe('CODE_EXPIRED');
+    expect(await prisma.user.count()).toBe(0);
+
+    await askCode('a@example.com').expect(200);
+    await createAccount({ email: 'a@example.com', code: mail.sent.at(-1)!.code }).expect(201);
+  });
+
+  it('counts guesses sent at the same moment', async () => {
+    await askCode('a@example.com').expect(200);
+    const code = wrongCode(mail.sent[0]!.code);
+    const answers = await Promise.all(Array.from({ length: 12 }, () => createAccount({ email: 'a@example.com', code })));
+    expect(answers.filter((r) => r.body.code === 'CODE_INVALID')).toHaveLength(5);
+    expect(answers.filter((r) => r.body.code === 'CODE_EXPIRED')).toHaveLength(7);
+  });
+
+  it('stops working after ten minutes, and is then cleared away', async () => {
+    await askCode('a@example.com').expect(200);
+    await prisma.otpCode.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+    const late = await createAccount({ email: 'a@example.com', code: mail.sent[0]!.code }).expect(400);
+    expect(late.body.code).toBe('CODE_EXPIRED');
+
+    await askCode('b@example.com').expect(200);
+    expect(await prisma.otpCode.findMany({ select: { email: true } })).toEqual([{ email: 'b@example.com' }]);
+  });
+
+  it('makes one account when the same code arrives twice at once', async () => {
+    await askCode('a@example.com').expect(200);
+    const body = { email: 'a@example.com', code: mail.sent[0]!.code };
+    const statuses = (await Promise.all([createAccount(body), createAccount(body)])).map((r) => r.status).sort();
+    expect(statuses[0]).toBe(201);
+    expect(statuses[1]).toBeGreaterThanOrEqual(400);
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it('is needed, unless old app versions are still allowed in', async () => {
+    const refused = await createAccount({ email: 'a@example.com' }).expect(400);
+    expect(refused.body.code).toBe('CODE_REQUIRED');
+
+    env.ALLOW_SIGNUP_WITHOUT_CODE = true;
+    await createAccount({ email: 'a@example.com' }).expect(201);
+    // A version that has the code screen is still checked.
+    await createAccount({ email: 'b@example.com', code: '123456' }).expect(400);
+  });
+
+  it('says so when no email service is set up, and makes no code', async () => {
+    mail.canSend = false;
+    const res = await askCode('a@example.com').expect(503);
+    expect(res.body.code).toBe('EMAIL_OFF');
+    expect(await prisma.otpCode.count()).toBe(0);
   });
 });
 
@@ -104,7 +191,7 @@ describe('password reset', () => {
     await signUp('a@example.com');
     await forgot('a@example.com').expect(200);
     const { code } = mail.sent[0]!;
-    const wrong = code === '000000' ? '111111' : '000000';
+    const wrong = wrongCode(code);
 
     for (let i = 0; i < 5; i++) {
       const res = await reset('a@example.com', wrong).expect(400);
@@ -131,8 +218,9 @@ describe('password reset', () => {
   });
 
   it('says so when no email service is set up, and makes no code', async () => {
-    mail.canSend = false;
     await signUp('a@example.com');
+    await prisma.otpCode.deleteMany();
+    mail.canSend = false;
     const res = await forgot('a@example.com').expect(503);
     expect(res.body.code).toBe('EMAIL_OFF');
     expect(await prisma.otpCode.count()).toBe(0);
@@ -183,7 +271,7 @@ describe('sessions', () => {
   it('deletes the account and everything in it', async () => {
     const session = await signUp('d@example.com');
     await api().post('/auth/password/forgot').send({ email: 'd@example.com' });
-    expect(await prisma.otpCode.count({ where: { email: 'd@example.com' } })).toBe(1);
+    expect(await prisma.otpCode.count({ where: { email: 'd@example.com' } })).toBe(2);
     await api().delete('/me').set(bearer(session)).expect(204);
     expect(await prisma.otpCode.count({ where: { email: 'd@example.com' } })).toBe(0);
     await api().get('/me').set(bearer(session)).expect(401);

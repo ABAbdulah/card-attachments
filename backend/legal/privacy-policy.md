@@ -1,6 +1,6 @@
 # CardSweep privacy policy
 
-Last updated: 25 December 2026
+Last updated: 27 December 2026
 
 CardSweep helps you find and manage the subscriptions charged to your bank card. This policy explains what we collect, why, and what you can do about it. CardSweep is operated by APPLETTO (SMC-PRIVATE) LIMITED ("we").
 
@@ -14,7 +14,7 @@ CardSweep helps you find and manage the subscriptions charged to your bank card.
 
 ## What we collect
 
-**Account details.** Your email address, which you sign in with and which we use to send password reset codes. Your password is stored only as a one-way hash, so nobody can read it, including us. Optionally a display name, your home currency and a monthly savings goal.
+**Account details.** Your email address, which you sign in with and which we use to send codes when you create an account or reset your password. Your password is stored only as a one-way hash, so nobody can read it, including us. Optionally a display name, your home currency and a monthly savings goal.
 
 **Card payments from statements you upload.** For each card payment: the date, the merchant text printed on the statement (for example "Spotify P48c35d205 Stockholm"), the amount charged and, when the statement shows it, the original foreign-currency amount. We also keep the name of the bank and the period the statement covers.
 
@@ -38,7 +38,7 @@ CardSweep helps you find and manage the subscriptions charged to your bank card.
 
 - To show your subscriptions, what they cost in your currency and when they renew.
 - To detect new subscriptions, price increases and charges after you cancelled something.
-- To sign you in and send password reset codes.
+- To check that your email address is yours, sign you in and send password reset codes.
 - To run your progress features (XP, streaks and badges).
 - To keep the service secure and fix problems.
 
@@ -51,7 +51,7 @@ Only the service providers we need to run CardSweep, each limited to their job:
 | Provider | What they do | What they receive |
 |---|---|---|
 | Railway | Hosts our server and database | All stored data, encrypted at rest |
-| Resend | Sends password reset emails | Your email address and the code |
+| Resend | Sends the emails with your sign-up and password reset codes | Your email address and the code |
 | Anthropic | Reads statements from unsupported banks (when used) | Statement text with personal details removed |
 | RevenueCat, Apple, Google | Process purchases (when you buy Pro) | Your account ID and purchase details |
 | Google AdMob | Shows ads in the free version | Advertising ID, IP address, device information and ad interactions. Never your financial data |

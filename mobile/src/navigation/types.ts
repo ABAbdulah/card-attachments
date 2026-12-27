@@ -5,6 +5,8 @@ import type { ImportResult } from '../api/types';
 export type AuthStackParamList = {
   Welcome: undefined;
   SignUp: { email?: string } | undefined;
+  /** The password is only held in memory, until the emailed code is typed. */
+  Verify: { email: string; password: string; devCode?: string };
   SignIn: { email?: string } | undefined;
   Forgot: { email?: string } | undefined;
   Reset: { email: string; devCode?: string };

@@ -27,7 +27,7 @@ npm run dev                   # http://localhost:3010/health/ready
 
 Checks: `npm test` (needs the `subtrack_test` database: `docker compose exec postgres psql -U subtrack -c "CREATE DATABASE subtrack_test;"` once, then `DATABASE_URL=postgresql://subtrack:subtrack@localhost:5440/subtrack_test npx prisma migrate deploy`), `npm run typecheck`.
 
-Without `RESEND_API_KEY` the password reset code is printed in the API log and shown in the app (development only).
+Without `RESEND_API_KEY` the sign-up and password reset codes are printed in the API log and shown in the app (development only).
 
 Try the detector on a statement without the app:
 

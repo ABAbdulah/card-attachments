@@ -18,16 +18,14 @@ import { emailError, MIN_PASSWORD, newPasswordError } from './validation';
 
 const COPY = {
   SignUp: {
-    path: '/auth/signup',
     title: 'Create your account',
     body: 'Your subscriptions are saved to it, so they follow you to a new phone.',
-    button: 'Create account',
+    button: 'Continue',
     question: 'Have an account?',
     other: 'SignIn',
     otherLabel: 'Sign in',
   },
   SignIn: {
-    path: '/auth/signin',
     title: 'Welcome back',
     body: 'Sign in to see your subscriptions.',
     button: 'Sign in',
@@ -37,7 +35,10 @@ const COPY = {
   },
 } as const;
 
-/** Sign up and sign in: the same two fields, with different words. */
+/**
+ * Sign up and sign in: the same two fields, with different words.
+ * Signing up first emails a code, and the next screen makes the account.
+ */
 export function AccountScreen({
   route,
   navigation,
@@ -59,13 +60,24 @@ export function AccountScreen({
     : 'Enter your password.';
 
   const send = useMutation({
-    mutationFn: () =>
-      api<Session & { user: User }>(copy.path, {
-        method: 'POST',
-        body: { email: email.trim(), password },
-        auth: false,
-      }),
-    onSuccess: async ({ accessToken, refreshToken }) => {
+    mutationFn: async () => {
+      const address = email.trim();
+      if (isNew) {
+        const { devCode } = await api<{ devCode?: string }>(
+          '/auth/signup/code',
+          { method: 'POST', body: { email: address }, auth: false },
+        );
+        navigation.navigate('Verify', { email: address, password, devCode });
+        return;
+      }
+      const { accessToken, refreshToken } = await api<Session & { user: User }>(
+        '/auth/signin',
+        {
+          method: 'POST',
+          body: { email: address, password },
+          auth: false,
+        },
+      );
       haptics.success();
       await signIn({ accessToken, refreshToken });
     },

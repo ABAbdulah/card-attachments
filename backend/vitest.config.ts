@@ -5,6 +5,8 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     // Integration tests share one database.
     fileParallelism: false,
+    // Password hashing is slow by design, and a busy computer makes it slower.
+    testTimeout: 20_000,
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: 'postgresql://subtrack:subtrack@localhost:5440/subtrack_test',

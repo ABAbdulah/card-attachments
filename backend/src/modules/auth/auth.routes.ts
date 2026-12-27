@@ -1,18 +1,16 @@
 import { Router, type Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { env, isDev } from '../../config/env.js';
+import { env } from '../../config/env.js';
 import { Prisma, type User } from '../../generated/prisma/client.js';
 import { route } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { HttpError } from '../../middleware/error.js';
 import { serializeUser } from '../users/users.service.js';
-import { canSendEmail, sendResetCode } from './email.js';
+import { checkCode, issueCode, spendCode } from './codes.js';
+import { canSendEmail } from './email.js';
 import { hashPassword, newPassword, passwordMatches } from './password.js';
-import { generateOtp, hashesMatch, issueSession, revokeAllSessions, revokeRefreshToken, rotateRefreshToken, sha256 } from './tokens.js';
-
-const OTP_TTL_MS = 10 * 60_000;
-const MAX_ATTEMPTS = 5;
+import { issueSession, revokeAllSessions, revokeRefreshToken, rotateRefreshToken } from './tokens.js';
 
 export const authRouter = Router();
 
@@ -40,22 +38,44 @@ const codeLimits = [
 
 const emailSchema = z.object({ email: z.email('Enter a valid email address.').transform((e) => e.trim().toLowerCase()) });
 
+const codeSchema = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
+
+const emailTaken = () => new HttpError(409, 'This email already has an account. Sign in instead.', 'EMAIL_TAKEN');
+
 const sessionFor = async (user: User) => ({ ...(await issueSession(user.id)), user: serializeUser(user) });
 
+/** First step of signing up: emails a code. The account is made only once they type it. */
+authRouter.post(
+  '/signup/code',
+  ...codeLimits,
+  route(async (req, res) => {
+    const { email } = emailSchema.parse(req.body);
+    if (!canSendEmail) throw new HttpError(503, 'New accounts are not switched on yet.', 'EMAIL_OFF');
+    if (await prisma.user.count({ where: { email } })) throw emailTaken();
+    res.json(await issueCode(email, 'signup'));
+  }),
+);
+
+/** Second step: the code proves the email is theirs, so the account is made and signed in. */
 authRouter.post(
   '/signup',
   ...signUpLimits,
   route(async (req, res) => {
-    const { email, password } = emailSchema.extend({ password: newPassword }).parse(req.body);
+    const { email, password, code } = emailSchema.extend({ password: newPassword, code: codeSchema.optional() }).parse(req.body);
+    if (!code && !env.ALLOW_SIGNUP_WITHOUT_CODE) {
+      throw new HttpError(400, 'Update CardSweep to create an account.', 'CODE_REQUIRED');
+    }
+    if (await prisma.user.count({ where: { email } })) throw emailTaken();
+
+    const codeId = code && (await checkCode(email, code));
     const passwordHash = await hashPassword(password);
+    if (codeId) await spendCode(codeId);
     try {
       const user = await prisma.user.create({ data: { email, passwordHash, authProvider: 'EMAIL' } });
       res.status(201).json(await sessionFor(user));
     } catch (err) {
       // The unique email decides, so two requests at the same moment cannot both win.
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        throw new HttpError(409, 'This email already has an account. Sign in instead.', 'EMAIL_TAKEN');
-      }
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw emailTaken();
       throw err;
     }
   }),
@@ -89,14 +109,7 @@ authRouter.post(
       return;
     }
 
-    const code = generateOtp();
-    await prisma.otpCode.create({
-      data: { email, codeHash: sha256(code), expiresAt: new Date(Date.now() + OTP_TTL_MS) },
-    });
-    await sendResetCode(email, code);
-
-    // Development only: return the code so the app can be tested without an inbox.
-    res.json({ sent: true, ...(isDev && !env.RESEND_API_KEY ? { devCode: code } : {}) });
+    res.json(await issueCode(email, 'reset'));
   }),
 );
 
@@ -104,25 +117,11 @@ authRouter.post(
 authRouter.post(
   '/password/reset',
   route(async (req, res) => {
-    const { email, code, password } = emailSchema
-      .extend({ code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'), password: newPassword })
-      .parse(req.body);
-
-    const otp = await prisma.otpCode.findFirst({
-      where: { email, consumedAt: null, expiresAt: { gt: new Date() } },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (!otp || otp.attempts >= MAX_ATTEMPTS) {
-      throw new HttpError(400, 'This code has expired. Request a new one.', 'CODE_EXPIRED');
-    }
-    if (!hashesMatch(otp.codeHash, sha256(code))) {
-      await prisma.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-      throw new HttpError(400, 'That code is not right. Check the email and try again.', 'CODE_INVALID');
-    }
-
+    const { email, code, password } = emailSchema.extend({ code: codeSchema, password: newPassword }).parse(req.body);
+    const codeId = await checkCode(email, code);
     const passwordHash = await hashPassword(password);
-    const { count } = await prisma.otpCode.updateMany({ where: { id: otp.id, consumedAt: null }, data: { consumedAt: new Date() } });
-    const [user] = count ? await prisma.user.updateManyAndReturn({ where: { email }, data: { passwordHash } }) : [];
+    await spendCode(codeId);
+    const [user] = await prisma.user.updateManyAndReturn({ where: { email }, data: { passwordHash } });
     if (!user) throw new HttpError(400, 'This code has expired. Request a new one.', 'CODE_EXPIRED');
 
     await revokeAllSessions(user.id);

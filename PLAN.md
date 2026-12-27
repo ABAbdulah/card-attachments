@@ -74,7 +74,7 @@ Known hard cases to design for:
 | App state and API | TanStack Query for server data, Zustand for UI state |
 | Backend | Node.js + Express (TypeScript) REST API, hosted on Railway |
 | Database | PostgreSQL on Railway, Prisma for schema and migrations |
-| Auth | Email and password, with an emailed code to reset it; Google and Apple sign-in later; JWT access and refresh tokens |
+| Auth | Email and password, with an emailed code to sign up and to reset it; Google and Apple sign-in later; JWT access and refresh tokens |
 | PDF/CSV text | pdf.js on the server (handles password PDFs) |
 | OCR | Server-side OCR for scanned statements and photos |
 | Statement reading | Dedicated readers where available (SadaPay PDF, any bank's CSV); otherwise Claude with structured JSON output on redacted text. Model set by `ANTHROPIC_MODEL` (default `claude-opus-5-5`; `claude-haiku-5-5` costs far less per statement) |
