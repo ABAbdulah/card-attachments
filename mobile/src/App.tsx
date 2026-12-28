@@ -9,8 +9,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from './api/client';
 import { CelebrationHost, ToastHost } from './components/Overlays';
+import { UpdateScreen } from './features/update/UpdateScreen';
 import { RootNavigator } from './navigation/RootNavigator';
 import { syncReminders } from './lib/reminders';
+import { useUpdateCheck } from './lib/useUpdateCheck';
 import { useSession } from './store/session';
 import { useTheme } from './theme';
 import { restoreAppearance } from './theme/appearance';
@@ -42,6 +44,7 @@ useSession.subscribe((now, before) => {
 export default function App() {
   const { isDark } = useTheme();
   const restore = useSession(s => s.restore);
+  const mustUpdate = useUpdateCheck();
 
   useEffect(() => {
     // The splash stays until the session is read, so the colours are right from the first screen.
@@ -55,8 +58,14 @@ export default function App() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-          <RootNavigator />
-          <CelebrationHost />
+          {mustUpdate ? (
+            <UpdateScreen />
+          ) : (
+            <>
+              <RootNavigator />
+              <CelebrationHost />
+            </>
+          )}
           <ToastHost />
         </QueryClientProvider>
       </SafeAreaProvider>

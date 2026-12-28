@@ -108,3 +108,4 @@ Status: `[x]` done and tested, `[~]` built but waiting on an account, key or mor
 - [~] **P7-T7** Release signing set up with an upload key (`mobile/android/app/subtrack-upload.keystore`, password in `mobile/android/keystore.properties`, both git-ignored). Play internal testing needs a Google Play developer account and the deployed API.
 - [ ] **P7-T8** Store listings
 - [ ] **P7-T9** Beta round
+- [x] **P7-T10** Update screen while Google Play has a newer version, and Google Play's rating window

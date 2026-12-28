@@ -55,8 +55,12 @@ Touch targets are at least 48 dp. Text can grow with the phone's text size setti
 - **Cards** puts services that can charge again first, then one-off shops. "This month" and "Next month" show what was paid and what is due.
 - **Savings** puts money saved first. XP, levels and badges appear only here and in the celebration after a cancellation.
 - **Alerts** lists what needs action. Phone reminders are set in Settings: a week, 3 days, a day before, or the same day, in any combination.
+- **Sign up** asks for the email and a password, then for the 6-digit code from the email on its own screen. The sixth digit sends it.
+- **Update** takes the place of the whole app while Google Play has a newer version, as banking apps do. It has one button and no way past it.
 - **Settings** is grouped, with "Delete my account" last, in red, with a warning icon.
 - **Pro** leads with what this user cannot see yet, using their own numbers.
+
+Google Play's rating window opens on its own, at most once for each version and once a month: after a cancellation is celebrated, or on opening the app from the third day of use. Never ask a question before it, and never open it from a button. "Rate CardSweep" in Settings opens the Play page instead.
 
 Ads show only on the free plan: a banner above the tab bar, and a full-screen ad after a scan is saved or a subscription is added.
 

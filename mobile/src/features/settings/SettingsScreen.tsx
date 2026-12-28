@@ -16,6 +16,7 @@ import { Toggle } from '../../components/Toggle';
 import { API_URL } from '../../config';
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from '../../lib/ads';
 import { haptics } from '../../lib/haptics';
+import { appVersion, openListing } from '../../lib/playStore';
 import { getPrefs, setPrefs } from '../../lib/prefs';
 import { MANAGE_PURCHASES_URL } from '../../lib/purchases';
 import { REMINDER_CHOICES } from '../../lib/reminders';
@@ -176,6 +177,19 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
         </List>
       </Section>
 
+      <Section title="About">
+        <ListRow
+          title="Rate CardSweep"
+          meta="Opens Google Play"
+          trailing={external}
+          onPress={() =>
+            openListing().catch(() =>
+              toast('Could not open Google Play.', 'error'),
+            )
+          }
+        />
+      </Section>
+
       <Section title="Account">
         <List>
           {user ? (
@@ -202,8 +216,9 @@ export function SettingsScreen({ navigation }: AppScreenProps<'Settings'>) {
       </Section>
 
       <AppText variant="caption" color="textMuted">
-        CardSweep 1.0.0. Service names and logos belong to their owners and only
-        show which service you pay for. CardSweep is not affiliated with them.
+        CardSweep {appVersion}. Service names and logos belong to their owners
+        and only show which service you pay for. CardSweep is not affiliated with
+        them.
       </AppText>
 
       <CurrencySheet

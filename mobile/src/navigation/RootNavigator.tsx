@@ -7,6 +7,7 @@ import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
+  useIsFocused,
   useNavigation,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -46,7 +47,9 @@ import {
   syncReminders,
   takeTappedReminder,
 } from '../lib/reminders';
+import { askForRating, countDay } from '../lib/playStore';
 import { useSession } from '../store/session';
+import { useUi } from '../store/ui';
 import { useTheme } from '../theme';
 import { fonts } from '../theme/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -112,9 +115,43 @@ function useReminders() {
   }, [navigation]);
 }
 
+const SETTLE_MS = 3000;
+const rate = () => askForRating().catch(() => undefined);
+
+/**
+ * Asks for a rating at two moments: just after a cancellation was celebrated, and a few
+ * seconds after opening the app with subscriptions in it. askForRating() keeps it rare.
+ */
+function useRating() {
+  const focused = useIsFocused();
+  const hasList = !!useSubscriptions().data?.subscriptions.length;
+
+  useEffect(() => {
+    const count = () => countDay().catch(() => undefined);
+    count();
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') count();
+    });
+    const stopCelebrations = useUi.subscribe((now, before) => {
+      if (before.celebration && !now.celebration) rate();
+    });
+    return () => {
+      appState.remove();
+      stopCelebrations();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!focused || !hasList) return;
+    const timer = setTimeout(rate, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [focused, hasList]);
+}
+
 function Tabs() {
   const { colors } = useTheme();
   useReminders();
+  useRating();
   const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator

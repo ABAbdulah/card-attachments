@@ -62,8 +62,10 @@ export function CodeBoxes({
         <TextInput
           ref={ref}
           value={value}
-          onChangeText={text => onChange(codeDigits(text))}
-          editable={!busy}
+          onChangeText={text => {
+            // Not "editable": that would close the keyboard, and a wrong code needs it again.
+            if (!busy) onChange(codeDigits(text));
+          }}
           keyboardType="number-pad"
           textContentType="oneTimeCode"
           autoComplete="one-time-code"
@@ -174,6 +176,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  field: { color: 'transparent', backgroundColor: 'transparent' },
+  // Android draws a transparent text colour as black, and iOS ignores touches below 0.01.
+  field: { opacity: 0.02 },
   dev: { borderWidth: 1, borderStyle: 'dashed' },
 });

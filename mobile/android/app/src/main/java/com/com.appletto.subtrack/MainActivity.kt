@@ -1,6 +1,7 @@
 package com.appletto.subtrack
 
 import android.content.res.Configuration
+import android.os.Bundle
 import androidx.core.view.WindowCompat
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -8,6 +9,15 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
+
+  /**
+   * React Native draws its screens again from JavaScript, so Android must not bring back the old
+   * ones: react-native-screens crashes when it does. That happened when Android had closed the app
+   * in the background, or when the user changed the text size or language.
+   */
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
 
   /**
    * Returns the name of the main component registered from JavaScript. This is used to schedule
