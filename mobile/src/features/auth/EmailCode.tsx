@@ -58,7 +58,8 @@ export function CodeBoxes({
             </View>
           ))}
         </View>
-        {/* The real field lies over the boxes, so holding a finger on them offers Paste. */}
+        {/* The real field lies over the boxes, so holding a finger on them offers Paste.
+            Not "caretHidden": Android then never shows that menu. */}
         <TextInput
           ref={ref}
           value={value}
@@ -70,9 +71,12 @@ export function CodeBoxes({
           textContentType="oneTimeCode"
           autoComplete="one-time-code"
           autoFocus
-          caretHidden
           accessibilityLabel="6-digit code"
-          style={[StyleSheet.absoluteFill, styles.field]}
+          style={[
+            StyleSheet.absoluteFill,
+            styles.field,
+            { color: colors.surface },
+          ]}
         />
       </View>
       {error ? (
