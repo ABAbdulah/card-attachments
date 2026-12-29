@@ -39,13 +39,6 @@ export const CADENCE_LABEL: Record<Cadence, string> = {
   YEARLY: 'Yearly',
 };
 
-export const CADENCE_SHORT: Record<Cadence, string> = {
-  WEEKLY: '/wk',
-  MONTHLY: '/mo',
-  QUARTERLY: '/qtr',
-  YEARLY: '/yr',
-};
-
 /** Follows a price: "Rs 1,100 a month". */
 export const CADENCE_EACH: Record<Cadence, string> = {
   WEEKLY: 'a week',
@@ -186,27 +179,4 @@ export function relativeDay(iso: string, now = new Date()): string {
   if (days > 1 && days < 14) return `In ${days} days`;
   if (days < 0 && days > -14) return `${-days} days ago`;
   return formatDay(iso, now);
-}
-
-export function isValidIsoDay(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [y, m, d] = value.split('-').map(Number) as [number, number, number];
-  const date = new Date(y, m - 1, d);
-  return (
-    date.getFullYear() === y &&
-    date.getMonth() === m - 1 &&
-    date.getDate() === d
-  );
-}
-
-export function initials(name: string): string {
-  const words = name
-    .replace(/^google play:\s*/i, '')
-    .split(/[\s.:-]+/)
-    .filter(Boolean);
-  const letters =
-    words.length > 1
-      ? words[0]![0]! + words[1]![0]!
-      : (words[0] ?? '?').slice(0, 2);
-  return letters.toUpperCase();
 }

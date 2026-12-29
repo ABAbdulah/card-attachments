@@ -7,7 +7,7 @@ import Purchases, {
 import { revenueCat } from '../../app.json';
 
 export type { PurchasesPackage };
-export type ProPlans = {
+type ProPlans = {
   yearly: PurchasesPackage | null;
   lifetime: PurchasesPackage | null;
 };

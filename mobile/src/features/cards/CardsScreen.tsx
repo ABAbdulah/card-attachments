@@ -81,6 +81,20 @@ export function CardsScreen() {
   const tracked = subscriptions.data?.subscriptions ?? [];
   const cardList = cards.data?.cards ?? [];
 
+  const noPayments = (
+    <EmptyState
+      title="No card payments yet"
+      body="Scan a statement to see every shop and service that has your card, including the ones you forgot."
+      action={
+        <Button
+          label="Scan a statement"
+          icon={ScanLine}
+          onPress={() => navigation.navigate('Import')}
+        />
+      }
+    />
+  );
+
   return (
     <Screen
       title="Cards"
@@ -99,17 +113,7 @@ export function CardsScreen() {
       ) : exposure.error ? (
         <ErrorState error={exposure.error} onRetry={refresh} />
       ) : total === 0 && tracked.length === 0 ? (
-        <EmptyState
-          title="No card payments yet"
-          body="Scan a statement to see every shop and service that has your card, including the ones you forgot."
-          action={
-            <Button
-              label="Scan a statement"
-              icon={ScanLine}
-              onPress={() => navigation.navigate('Import')}
-            />
-          }
-        />
+        noPayments
       ) : (
         <>
           <Segmented
@@ -143,11 +147,16 @@ export function CardsScreen() {
                   <Count total={total} />
                 </View>
               ) : null}
-              <Merchants
-                merchants={merchants}
-                hidden={exposure.data?.hiddenCount ?? 0}
-                currency={exposure.data?.currency ?? 'PKR'}
-              />
+              {total === 0 ? (
+                // Subscriptions were added by hand, but no statement was scanned.
+                noPayments
+              ) : (
+                <Merchants
+                  merchants={merchants}
+                  hidden={exposure.data?.hiddenCount ?? 0}
+                  currency={exposure.data?.currency ?? 'PKR'}
+                />
+              )}
               <Statements statements={statements.data?.statements ?? []} />
             </>
           ) : (

@@ -129,7 +129,7 @@ export const useBillingConfig = () =>
       ),
   });
 
-export type SubscriptionInput = {
+type SubscriptionInput = {
   merchantSlug?: string;
   name: string;
   cadence: Cadence;

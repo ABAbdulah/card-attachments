@@ -48,7 +48,7 @@ export function trialReminderDays(days: number[]): number[] {
   return early.length ? early : [1];
 }
 
-export type PlannedReminder = {
+type PlannedReminder = {
   id: string;
   subscriptionId: string;
   title: string;

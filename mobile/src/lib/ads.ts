@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import mobileAds, {
   AdsConsent,
   AdsConsentPrivacyOptionsRequirementStatus,
+  MaxAdContentRating,
   TestIds,
 } from 'react-native-google-mobile-ads';
 import { adUnits } from '../../app.json';
@@ -30,6 +31,10 @@ export function startAds(): Promise<boolean> {
       starting = null;
       return false;
     }
+    // Google Play wants ads that fit the app's own age rating, and CardSweep is for everyone.
+    await mobileAds().setRequestConfiguration({
+      maxAdContentRating: MaxAdContentRating.G,
+    });
     await mobileAds().initialize();
     return true;
   })().catch(() => {

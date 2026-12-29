@@ -109,3 +109,4 @@ Status: `[x]` done and tested, `[~]` built but waiting on an account, key or mor
 - [ ] **P7-T8** Store listings
 - [ ] **P7-T9** Beta round
 - [x] **P7-T10** Update screen while Google Play has a newer version, and Google Play's rating window
+- [x] **P7-T11** Release builds go through R8 (Google Play limits apps that skip it from 15 February 2027), unused code and libraries removed, sign-in, uploads and refresh tokens hardened

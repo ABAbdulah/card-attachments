@@ -10,7 +10,7 @@ export const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
 
 /** Digits only, so a pasted "482 913" also works. */
-export const codeDigits = (text: string) =>
+const codeDigits = (text: string) =>
   text.replace(/\D/g, '').slice(0, CODE_LENGTH);
 
 /** The six boxes for an emailed code. */

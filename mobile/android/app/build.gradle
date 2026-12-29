@@ -55,9 +55,10 @@ react {
 }
 
 /**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
+ * Release builds go through R8: it removes code and images nothing uses, and renames the rest.
+ * Google Play limits apps that skip this from 15 February 2027.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -82,7 +83,7 @@ android {
         applicationId "com.appletto.cardsweep"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode 4
         versionName "1.0"
 
         // Windows only: the Ninja bundled with SDK CMake 3.22.1 (1.10) cannot
@@ -125,6 +126,10 @@ android {
             }
         }
     }
+    // The app is in English. Libraries bring their own texts in 86 more languages.
+    androidResources {
+        localeFilters += ["en"]
+    }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
@@ -132,6 +137,7 @@ android {
         release {
             signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
@@ -146,6 +152,11 @@ if (project.hasProperty("lanTest")) {
             variant.manifestPlaceholders.put("usesCleartextTraffic", "true")
         }
     }
+}
+
+// RevenueCat also brings Amazon's app store. CardSweep is sold on Google Play only.
+configurations.configureEach {
+    exclude group: "com.revenuecat.purchases", module: "purchases-store-amazon"
 }
 
 dependencies {
