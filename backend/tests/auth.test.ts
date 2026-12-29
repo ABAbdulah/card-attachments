@@ -252,6 +252,12 @@ describe('changing the password', () => {
 });
 
 describe('sessions', () => {
+  it('gives one new session when the same refresh token arrives twice at once', async () => {
+    const { refreshToken } = await signUp('twice@example.com');
+    const both = await Promise.all([1, 2].map(() => api().post('/auth/refresh').send({ refreshToken })));
+    expect(both.map((r) => r.status).sort()).toEqual([200, 401]);
+  });
+
   it('rotates refresh tokens and revokes everything when an old one is reused', async () => {
     const session = await signUp('c@example.com');
     const first = await api().post('/auth/refresh').send({ refreshToken: session.refreshToken }).expect(200);

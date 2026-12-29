@@ -1,4 +1,3 @@
-import { toLines } from '../layout.js';
 import type { PageText, ParsedStatement, ParsedTransaction, TextItem } from '../types.js';
 import { kindOf, parseDate } from './csv.js';
 

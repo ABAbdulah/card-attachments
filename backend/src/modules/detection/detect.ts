@@ -171,7 +171,7 @@ function amountsAreStable(charges: Charge[]): boolean {
   return amounts.every((a) => Math.abs(a - median) / median <= AMOUNT_TOLERANCE);
 }
 
-export function daysBetween(from: string, to: string): number {
+function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 

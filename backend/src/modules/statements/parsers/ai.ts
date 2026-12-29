@@ -11,7 +11,10 @@ import type { ParsedStatement, ParsedTransaction } from '../types.js';
  * model, and nothing is stored on the model side beyond the API's retention.
  */
 
-export const aiParserEnabled = () => Boolean(env.ANTHROPIC_API_KEY);
+/** Every line costs money to read, and a year of statements fits in this. */
+const MAX_LINES = 5000;
+
+export const canReadWithAi = (lines: string[]) => Boolean(env.ANTHROPIC_API_KEY) && lines.length <= MAX_LINES;
 
 const TransactionSchema = z.object({
   date: z.string().describe('Transaction date as YYYY-MM-DD'),
@@ -78,7 +81,7 @@ export async function parseWithAi(lines: string[]): Promise<ParsedStatement> {
   if (!first) throw new Error('Empty statement');
   const transactions: ParsedTransaction[] = results
     .flatMap((r) => r.transactions)
-    .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && t.amount !== 0)
+    .filter((t) => z.iso.date().safeParse(t.date).success && t.amount !== 0)
     .map((t) => ({
       date: t.date,
       description: t.description.trim(),

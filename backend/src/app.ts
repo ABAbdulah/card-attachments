@@ -1,10 +1,10 @@
-import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { logger } from './lib/logger.js';
 import { requireAuth } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
+import { limiter } from './middleware/limits.js';
 import { alertsRouter } from './modules/alerts/alerts.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { billingRouter } from './modules/billing/billing.routes.js';
@@ -23,8 +23,6 @@ export function createApp() {
 
   app.set('trust proxy', 1);
   app.use(helmet());
-  app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
   app.use(
     pinoHttp({
       logger,
@@ -37,6 +35,9 @@ export function createApp() {
   );
 
   app.use('/health', healthRouter);
+  // Stops one address from flooding the server. Loose, because a mobile network puts many phones behind one.
+  app.use(limiter(3000, 'Too many requests. Wait a few minutes and try again.', { minutes: 5 }));
+  app.use(express.json({ limit: '1mb' }));
   app.use('/', legalRouter);
   app.use('/auth', authRouter);
   app.use('/billing', billingRouter);

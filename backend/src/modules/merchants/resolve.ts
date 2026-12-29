@@ -1,6 +1,6 @@
 import { matchCatalog, type Billing } from './catalog.js';
 
-export type ResolvedMerchant = {
+type ResolvedMerchant = {
   /** Stable grouping key: the catalog slug, or a normalised name. */
   key: string;
   name: string;

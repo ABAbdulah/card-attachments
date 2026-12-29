@@ -13,7 +13,7 @@ import { serializeSubscription } from './subscriptions.service.js';
 export const subscriptionsRouter = Router();
 
 const include = { merchant: true, card: true } as const;
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+const day = z.iso.date('Use a real date, as YYYY-MM-DD');
 
 const createSchema = z.object({
   merchantSlug: z.string().optional(),

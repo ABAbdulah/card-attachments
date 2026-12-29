@@ -6,6 +6,7 @@ import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { HttpError } from '../../middleware/error.js';
+import { hashesMatch, sha256 } from '../auth/tokens.js';
 import { serializeUser } from '../users/users.service.js';
 import { syncPlan } from './billing.service.js';
 
@@ -32,7 +33,8 @@ const webhookSchema = z.object({
 billingRouter.post(
   '/revenuecat',
   route(async (req, res) => {
-    if (!env.REVENUECAT_WEBHOOK_SECRET || req.headers.authorization !== env.REVENUECAT_WEBHOOK_SECRET) {
+    const given = req.headers.authorization ?? '';
+    if (!env.REVENUECAT_WEBHOOK_SECRET || !hashesMatch(sha256(given), sha256(env.REVENUECAT_WEBHOOK_SECRET))) {
       throw new HttpError(401, 'Unauthorized', 'UNAUTHENTICATED');
     }
     const { event } = webhookSchema.parse(req.body);

@@ -19,7 +19,7 @@ export function hashesMatch(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export async function signAccessToken(userId: string): Promise<string> {
+async function signAccessToken(userId: string): Promise<string> {
   return new SignJWT({}).setProtectedHeader({ alg: 'HS256' }).setSubject(userId).setIssuedAt().setExpirationTime(ACCESS_TTL).sign(secret);
 }
 
@@ -58,7 +58,9 @@ export async function rotateRefreshToken(refreshToken: string) {
     return undefined;
   }
 
-  await prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+  // The database decides, so two requests at the same moment cannot both get a new session.
+  const { count } = await prisma.refreshToken.updateMany({ where: { id: stored.id, revokedAt: null }, data: { revokedAt: new Date() } });
+  if (!count) return undefined;
   return { userId: stored.userId, ...(await issueSession(stored.userId)) };
 }
 

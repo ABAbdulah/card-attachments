@@ -5,7 +5,7 @@ import { CATALOG_BY_SLUG } from '../merchants/catalog.js';
 import { costInHome } from './pricing.js';
 import { nextRenewal } from './schedule.js';
 
-export type SubscriptionWithRelations = Subscription & { merchant: Merchant | null; card: Card | null };
+type SubscriptionWithRelations = Subscription & { merchant: Merchant | null; card: Card | null };
 
 /** The date renewals are counted from: the stored next renewal, else the last charge. */
 export function anchorOf(sub: Pick<Subscription, 'nextRenewal' | 'lastChargedAt'>): string | undefined {
@@ -43,5 +43,3 @@ export function serializeSubscription(sub: SubscriptionWithRelations, homeCurren
     createdAt: sub.createdAt.toISOString(),
   };
 }
-
-export type SerializedSubscription = ReturnType<typeof serializeSubscription>;

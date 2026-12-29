@@ -47,6 +47,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: 'Malformed JSON body', code: 'VALIDATION' });
     return;
   }
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'That request is too large.', code: 'VALIDATION' });
+    return;
+  }
   logger.error(err);
   res.status(500).json({ error: 'Something went wrong on our side. Please try again.', code: 'INTERNAL' });
 };

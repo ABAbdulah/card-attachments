@@ -3,7 +3,7 @@ import { convert, type Rates } from '../fx/fx.service.js';
 import type { Cadence } from '../merchants/catalog.js';
 import { PER_MONTH } from './schedule.js';
 
-export type PricedInput = {
+type PricedInput = {
   cadence: Cadence;
   priceOriginal: { toNumber(): number } | number;
   currency: string;
@@ -11,7 +11,7 @@ export type PricedInput = {
   card?: { currency: string } | null;
 };
 
-export type Cost = {
+type Cost = {
   /** One charge in the home currency. */
   perCharge: number;
   monthly: number;

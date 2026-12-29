@@ -2,7 +2,7 @@ import { HttpError } from '../../middleware/error.js';
 import { logger } from '../../lib/logger.js';
 import { extractPdfText } from './extractText.js';
 import { pagesToLines } from './layout.js';
-import { aiParserEnabled, parseWithAi } from './parsers/ai.js';
+import { canReadWithAi, parseWithAi } from './parsers/ai.js';
 import { looksLikeCsv, parseCsv } from './parsers/csv.js';
 import { isSadapayStatement, parseSadapay } from './parsers/sadapay.js';
 import { GenericParseError, parseGeneric } from './parsers/generic.js';
@@ -30,6 +30,7 @@ async function parsePdf({ buffer, password, fallbackCurrency }: Input): Promise<
   try {
     pages = await extractPdfText(new Uint8Array(buffer), password || undefined);
   } catch (err) {
+    if (err instanceof HttpError) throw err;
     if (err instanceof Error && err.name === 'PasswordException') {
       const code = (err as Error & { code?: number }).code;
       throw code === 2
@@ -67,7 +68,7 @@ export async function parsePdfPages(pages: PageText[], fallbackCurrency: string)
     const rows = err instanceof GenericParseError ? err.rows : 0;
     logger.info({ reader: 'generic', rows, reason }, 'PDF statement parse rejected');
   }
-  if (!aiParserEnabled()) throw new HttpError(422, UNSUPPORTED, 'UNSUPPORTED_FORMAT');
+  if (!canReadWithAi(lines)) throw new HttpError(422, UNSUPPORTED, 'UNSUPPORTED_FORMAT');
   return parseWithAi(lines);
 }
 
@@ -83,6 +84,7 @@ async function parseText({ buffer, filename, mimetype, fallbackCurrency }: Input
       // fall through to the AI reader
     }
   }
-  if (!aiParserEnabled()) throw new HttpError(422, UNSUPPORTED, 'UNSUPPORTED_FORMAT');
-  return parseWithAi(text.split(/\r?\n/).filter((l) => l.trim()));
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  if (!canReadWithAi(lines)) throw new HttpError(422, UNSUPPORTED, 'UNSUPPORTED_FORMAT');
+  return parseWithAi(lines);
 }

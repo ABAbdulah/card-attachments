@@ -21,6 +21,22 @@ function upload(auth: Record<string, string>, file: Buffer, name = 'statement.cs
   return api().post('/statements').set(auth).attach('file', file, { filename: name, contentType: 'text/csv' });
 }
 
+/** A valid PDF of a few kilobytes: every page is the same empty one. */
+function emptyPdf(pages: number): Buffer {
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    `<</Type/Pages/Count ${pages}/Kids[${Array(pages).fill('3 0 R').join(' ')}]>>`,
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 9 9]>>',
+  ];
+  let file = '%PDF-1.4\n';
+  let index = '0000000000 65535 f \n';
+  objects.forEach((object, i) => {
+    index += `${String(file.length).padStart(10, '0')} 00000 n \n`;
+    file += `${i + 1} 0 obj${object}endobj\n`;
+  });
+  return Buffer.from(`${file}xref\n0 4\n${index}trailer<</Size 4/Root 1 0 R>>\nstartxref\n${file.length}\n%%EOF`);
+}
+
 describe('statement import', () => {
   it('stores only card charges and suggests subscriptions for review', async () => {
     const { user, auth } = await createUser();
@@ -158,6 +174,12 @@ describe('statement import', () => {
     const res = await api().get('/cards/exposure').set(auth).expect(200);
     const names = res.body.merchants.map((m: { name: string }) => m.name).sort();
     expect(names).toEqual(['Daewoo Pakist', 'Kfc Karachi', 'Netflix', 'Spotify']);
+  });
+
+  it('refuses a small file that claims hundreds of pages', async () => {
+    const { auth } = await createUser();
+    const res = await upload(auth, emptyPdf(301), 'long.pdf').expect(422);
+    expect(res.body.code).toBe('TOO_LONG');
   });
 
   it('explains files it cannot read', async () => {

@@ -5,6 +5,7 @@ import { param, route, userId } from '../../lib/http.js';
 import { dayToDate, isoDay } from '../../lib/money.js';
 import { prisma } from '../../lib/prisma.js';
 import { HttpError } from '../../middleware/error.js';
+import { limiter } from '../../middleware/limits.js';
 import { reward, type XpType } from '../gamification/gamification.service.js';
 import { getRates } from '../fx/fx.service.js';
 import { CATALOG_BY_SLUG } from '../merchants/catalog.js';
@@ -15,28 +16,37 @@ import { importStatement, serializeCandidate } from './statements.service.js';
 /** Statements are held in memory only, never written to disk. */
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 
+/** Reading a file is the heaviest thing the server does. This is far more than a person needs. */
+const uploadLimit = limiter(40, 'Too many files in a short time. Try again in an hour.', { by: 'user', minutes: 60 });
+
 export const statementsRouter = Router();
 
 statementsRouter.post(
   '/',
+  uploadLimit,
   upload.single('file'),
   route(async (req, res) => {
-    const user = await getUserOrThrow(userId(req));
-    if (!req.file) throw new HttpError(400, 'Attach a statement file.', 'VALIDATION');
-    const { password, cardId } = z
-      .object({ password: z.string().max(100).optional(), cardId: z.string().uuid().optional() })
-      .parse(req.body ?? {});
+    const { file } = req;
+    try {
+      const user = await getUserOrThrow(userId(req));
+      if (!file) throw new HttpError(400, 'Attach a statement file.', 'VALIDATION');
+      const { password, cardId } = z
+        .object({ password: z.string().max(100).optional(), cardId: z.string().uuid().optional() })
+        .parse(req.body ?? {});
 
-    const result = await importStatement({
-      user,
-      buffer: req.file.buffer,
-      filename: req.file.originalname,
-      mimetype: req.file.mimetype,
-      password,
-      cardId,
-    });
-    req.file.buffer.fill(0);
-    res.status(201).json(result);
+      const result = await importStatement({
+        user,
+        buffer: file.buffer,
+        filename: file.originalname,
+        mimetype: file.mimetype,
+        password,
+        cardId,
+      });
+      res.status(201).json(result);
+    } finally {
+      // Wiped even when the file could not be read.
+      file?.buffer.fill(0);
+    }
   }),
 );
 
@@ -96,7 +106,8 @@ const reviewSchema = z.object({
         name: z.string().trim().min(1).max(60).optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(500),
 });
 
 /** Confirms or rejects suggestions. Confirmed ones become tracked subscriptions. */

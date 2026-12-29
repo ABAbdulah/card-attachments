@@ -1,11 +1,11 @@
-import { Router, type Request } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { Prisma, type User } from '../../generated/prisma/client.js';
 import { route } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { HttpError } from '../../middleware/error.js';
+import { limiter } from '../../middleware/limits.js';
 import { serializeUser } from '../users/users.service.js';
 import { checkCode, issueCode, spendCode } from './codes.js';
 import { canSendEmail } from './email.js';
@@ -14,26 +14,19 @@ import { issueSession, revokeAllSessions, revokeRefreshToken, rotateRefreshToken
 
 export const authRouter = Router();
 
-/** Limits per 15 minutes. Tests share one address, so they get room. */
-function limiter(limit: number, message: string, options: { byEmail?: boolean; failuresOnly?: boolean } = {}) {
-  return rateLimit({
-    windowMs: 15 * 60_000,
-    limit: env.NODE_ENV === 'test' ? 1000 : limit,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    skipSuccessfulRequests: options.failuresOnly ?? false,
-    ...(options.byEmail ? { keyGenerator: (req: Request) => `email:${String(req.body?.email ?? '').trim().toLowerCase()}` } : {}),
-    message: { error: message, code: 'RATE_LIMITED' },
-  });
-}
-
 const TOO_MANY_TRIES = 'Too many tries. Wait 15 minutes and try again.';
 // Many phones on one mobile network share an address, so the limit per address is the loose one.
-const signUpLimits = [limiter(30, TOO_MANY_TRIES)];
-const signInLimits = [limiter(100, TOO_MANY_TRIES, { failuresOnly: true }), limiter(10, TOO_MANY_TRIES, { byEmail: true, failuresOnly: true })];
+const signInLimits = [limiter(100, TOO_MANY_TRIES, { failuresOnly: true }), limiter(10, TOO_MANY_TRIES, { by: 'email', failuresOnly: true })];
+/**
+ * Each code allows only a few tries, but new codes can be asked for all day. This caps the
+ * guesses at one email's codes per day, for signing up and for choosing a new password together.
+ */
+const codeTries = limiter(30, 'Too many wrong codes for this email. Try again tomorrow.', { by: 'email', failuresOnly: true, minutes: 24 * 60 });
+const signUpLimits = [limiter(30, TOO_MANY_TRIES), codeTries];
+const resetLimits = [limiter(100, TOO_MANY_TRIES, { failuresOnly: true }), codeTries];
 const codeLimits = [
   limiter(30, 'Too many codes requested. Try again in 15 minutes.'),
-  limiter(5, 'Too many codes requested. Try again in 15 minutes.', { byEmail: true }),
+  limiter(5, 'Too many codes requested. Try again in 15 minutes.', { by: 'email' }),
 ];
 
 const emailSchema = z.object({ email: z.email('Enter a valid email address.').transform((e) => e.trim().toLowerCase()) });
@@ -116,6 +109,7 @@ authRouter.post(
 /** The code proves the email is theirs: set the new password, end old sessions and sign in. */
 authRouter.post(
   '/password/reset',
+  ...resetLimits,
   route(async (req, res) => {
     const { email, code, password } = emailSchema.extend({ code: codeSchema, password: newPassword }).parse(req.body);
     const codeId = await checkCode(email, code);

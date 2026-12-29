@@ -94,7 +94,7 @@ const BADGES: BadgeDef[] = [
   { id: 'verified', name: 'Verified', description: () => 'A later statement proves a cancellation worked.', earned: (s) => s.verified >= 1 },
 ];
 
-export type Rewards = {
+type Rewards = {
   xpGained: number;
   totalXp: number;
   level: number;

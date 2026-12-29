@@ -26,6 +26,12 @@ describe('subscriptions', () => {
     expect(res.body.rewards).toMatchObject({ xpGained: 10, totalXp: 10 });
   });
 
+  it('refuses a day that does not exist', async () => {
+    const { auth } = await createUser();
+    const res = await addSpotify(auth, { nextRenewal: '2026-02-31' }).expect(400);
+    expect(res.body.code).toBe('VALIDATION');
+  });
+
   it('scales weekly and yearly prices to a monthly cost', async () => {
     const { auth } = await createUser();
     const yearly = await addSpotify(auth, { merchantSlug: undefined, name: 'Domain', cadence: 'YEARLY', priceOriginal: 12 }).expect(201);

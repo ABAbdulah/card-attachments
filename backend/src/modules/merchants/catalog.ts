@@ -14,7 +14,7 @@
 export type Billing = 'FIXED' | 'USAGE' | 'PURCHASE';
 export type Cadence = 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
-export type CatalogEntry = {
+type CatalogEntry = {
   slug: string;
   name: string;
   category: string;

@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { route, userId } from '../../lib/http.js';
 import { prisma } from '../../lib/prisma.js';
 import { HttpError } from '../../middleware/error.js';
+import { limiter } from '../../middleware/limits.js';
 import { hashPassword, newPassword, passwordMatches } from '../auth/password.js';
 import { issueSession, revokeAllSessions } from '../auth/tokens.js';
 import { SUPPORTED_CURRENCIES } from '../fx/fx.service.js';
@@ -60,15 +60,7 @@ usersRouter.delete(
 
 const passwordSchema = z.object({ currentPassword: z.string().max(128).optional(), newPassword });
 
-const passwordLimit = rateLimit({
-  windowMs: 15 * 60_000,
-  limit: 10,
-  keyGenerator: (req) => userId(req),
-  skipSuccessfulRequests: true,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'Too many tries. Wait 15 minutes and try again.', code: 'RATE_LIMITED' },
-});
+const passwordLimit = limiter(10, 'Too many tries. Wait 15 minutes and try again.', { by: 'user', failuresOnly: true });
 
 /** Changes the password, or sets the first one. Other phones are signed out; this one gets a new session. */
 usersRouter.post(
@@ -83,20 +75,5 @@ usersRouter.post(
     await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
     await revokeAllSessions(user.id);
     res.json(await issueSession(user.id));
-  }),
-);
-
-const deviceSchema = z.object({ pushToken: z.string().min(10), platform: z.enum(['IOS', 'ANDROID']) });
-
-usersRouter.post(
-  '/devices',
-  route(async (req, res) => {
-    const { pushToken, platform } = deviceSchema.parse(req.body);
-    await prisma.device.upsert({
-      where: { pushToken },
-      create: { pushToken, platform, userId: userId(req) },
-      update: { userId: userId(req), platform },
-    });
-    res.status(204).end();
   }),
 );
